@@ -99,10 +99,10 @@ test("program names are text, never markup", () => {
   assert.equal(escapeHtml("<a href='x'>"), "&lt;a href=&#39;x&#39;&gt;");
 });
 
-test("an unavailable machine says it is off, and its history can still be opened", () => {
+test("an unavailable machine says it is off, and its history and statistics can still be opened", () => {
   const out = html({ set: { state: { state: "unavailable" } } });
   assert.match(out, /A máquina sai da rede quando é desligada/);
-  assert.deepEqual(out.match(/data-action="[a-z_]+"/g), ['data-action="history"']);
+  assert.deepEqual(out.match(/data-action="[a-z_]+"/g), ['data-action="history"', 'data-action="statistics"']);
 });
 
 test("a failed command is reported", () => {
@@ -162,4 +162,41 @@ test("a wash of a recipe of the app says so in the history", () => {
   const out = html({}, { history: { status: "ready", washes: [wash], days: 2, repeatable: [false] } });
   assert.match(out, /Programa enviado pela app · 0h40/);
   assert.match(out, /data-action="repeat" data-index="0" disabled/);
+});
+
+const stats = {
+  finished: 6,
+  stopped: 2,
+  averageMinutes: 52,
+  totalMinutes: 312,
+  programs: [{ name: "Delicados", appRecipe: false, count: 3 }, { name: null, appRecipe: true, count: 1 }],
+  temperatures: { cold: 1, up_to_30: 4, up_to_50: 1, from_60: 0 },
+};
+
+test("the card offers its statistics next to the history", () => {
+  assert.match(html(), /<button class="link" data-action="history">Histórico<\/button><button class="link" data-action="statistics">Estatísticas<\/button>/);
+});
+
+test("the statistics show the washes of the recorded days", () => {
+  const out = html({}, { statistics: { status: "ready", days: 9, stats } });
+  assert.match(out, /Últimos 9 dias</);
+  assert.match(out, /Lavagens<\/span><span>6 terminadas · 2 interrompidas</);
+  assert.match(out, /Tempo médio<\/span><span>0h52</);
+  assert.match(out, /Tempo a lavar<\/span><span>5h12</);
+  assert.match(out, /Mais usados<\/span><span>Delicados 3 · Programa enviado pela app 1</);
+  assert.match(out, /Temperatura<\/span><span>Frio 1 · até 30 °C 4 · 40–50 °C 1 · 60–90 °C 0</);
+  assert.match(out, /data-action="statistics"[^>]*>Voltar</);
+  assert.doesNotMatch(out, /data-action="history"/);
+  assert.doesNotMatch(out, /data-action="start"/);
+});
+
+test("the statistics of one day, with nothing finished, and while loading or failing", () => {
+  const empty = { ...stats, finished: 0, stopped: 1, averageMinutes: null, totalMinutes: 3, programs: [] };
+  const out = html({}, { statistics: { status: "ready", days: 1, stats: empty } });
+  assert.match(out, /Último dia</);
+  assert.match(out, /Tempo médio<\/span><span>—</);
+  assert.match(out, /Mais usados<\/span><span>—</);
+  assert.match(html({}, { statistics: { status: "ready", days: null, stats: { ...empty, stopped: 0, totalMinutes: 0 } } }), /Não há lavagens neste período\./);
+  assert.match(html({}, { statistics: { status: "loading" } }), /A carregar…/);
+  assert.match(html({}, { statistics: { status: "error", message: "no recorder" } }), /Não foi possível ler o histórico: no recorder/);
 });

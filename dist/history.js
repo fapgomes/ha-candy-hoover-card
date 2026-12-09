@@ -50,8 +50,8 @@ function toNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-/** The washes in the recorded states, most recent first. */
-export function washesFromHistory(response, roles, now) {
+/** The washes in the recorded states, most recent first: the last few, or as many as asked. */
+export function washesFromHistory(response, roles, now, limit = WASHES) {
   const program = timeline(response, roles.programName);
   const temperature = timeline(response, roles.runTemperature);
   const spin = timeline(response, roles.runSpin);
@@ -85,7 +85,7 @@ export function washesFromHistory(response, roles, now) {
     }
   }
   if (current) close(null, "running");
-  return washes.reverse().slice(0, WASHES);
+  return washes.reverse().slice(0, limit);
 }
 
 /** Whole days from the oldest recorded state to now, or null with nothing recorded. */

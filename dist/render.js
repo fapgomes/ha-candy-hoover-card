@@ -9,6 +9,7 @@ export const STYLES = `
   ha-card { padding: 16px; }
   .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .title { font-size: 1.25em; font-weight: 500; }
+  .links { display: flex; gap: 12px; }
   .link { background: none; border: none; color: var(--primary-color); font: inherit; cursor: pointer; padding: 2px 0; }
   .wash { padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
   .wash:last-child { border-bottom: none; }
@@ -345,12 +346,60 @@ function historyPanel(input) {
   return parts.join("");
 }
 
+const BANDS = [["cold", "cold"], ["up_to_30", "band_up_to_30"], ["up_to_50", "band_up_to_50"], ["from_60", "band_from_60"]];
+
+function statisticsTitle(days, language) {
+  if (days === null || days === undefined) return t(language, "statistics");
+  return days === 1 ? t(language, "stats_title_one") : t(language, "stats_title", { days });
+}
+
+/** Figures of the recorded washes, in place of the rest of the card while open. */
+function statisticsPanel(input) {
+  const { statistics, language } = input;
+  if (statistics.status === "loading") return `<div class="sub">${escapeHtml(t(language, "history_loading"))}</div>`;
+  if (statistics.status === "error") {
+    return `<div class="notice error">${escapeHtml(t(language, "history_error", { message: statistics.message }))}</div>`;
+  }
+  const { stats } = statistics;
+  const parts = [`<div class="section">${escapeHtml(statisticsTitle(statistics.days, language))}</div>`];
+  if (stats.finished + stats.stopped === 0) {
+    parts.push(`<div class="sub">${escapeHtml(t(language, "history_empty"))}</div>`);
+    return parts.join("");
+  }
+  const none = "—";
+  const programs = stats.programs
+    .map((program) => `${program.appRecipe ? t(language, "app_recipe") : program.name} ${program.count}`)
+    .join(" · ");
+  const bands = BANDS.map(([key, label]) => `${t(language, label)} ${stats.temperatures[key]}`).join(" · ");
+  const rows = [
+    ["stats_washes", t(language, "stats_washes_value", { finished: stats.finished, stopped: stats.stopped })],
+    ["stats_average", stats.averageMinutes === null ? none : formatDuration(stats.averageMinutes)],
+    ["stats_total", formatDuration(stats.totalMinutes)],
+    ["stats_programs", programs || none],
+    ["stats_temperatures", bands],
+  ];
+  for (const [label, value] of rows) {
+    parts.push(`<div class="row"><span class="label">${escapeHtml(t(language, label))}</span><span>${escapeHtml(value)}</span></div>`);
+  }
+  parts.push(`<div class="sub">${escapeHtml(t(language, "stats_source"))}</div>`);
+  return parts.join("");
+}
+
+/** The links at the top: History and Statistics, or Back to the panel that is open. */
+function panelLinks(input) {
+  const { history, statistics, language } = input;
+  const link = (action, key) => `<button class="link" data-action="${action}">${escapeHtml(t(language, key))}</button>`;
+  if (history) return link("history", "back");
+  if (statistics) return link("statistics", "back");
+  return `<div class="links">${link("history", "history")}${link("statistics", "statistics")}</div>`;
+}
+
 /** The inside of the card's ha-card for one moment of the machine. */
 export function renderCard(input) {
-  const { view, language, title, history } = input;
-  const toggle = `<button class="link" data-action="history">${escapeHtml(t(language, history ? "back" : "history"))}</button>`;
-  const heading = `<div class="header"><div class="title">${escapeHtml(title)}</div>${toggle}</div>`;
+  const { view, language, title, history, statistics } = input;
+  const heading = `<div class="header"><div class="title">${escapeHtml(title)}</div>${panelLinks(input)}</div>`;
   if (history) return `${heading}${historyPanel(input)}`;
+  if (statistics) return `${heading}${statisticsPanel(input)}`;
   if (view.kind === "off") {
     return `${heading}<div class="notice info">${escapeHtml(t(language, "off"))}</div>`;
   }

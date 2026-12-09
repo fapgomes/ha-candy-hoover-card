@@ -134,3 +134,12 @@ test("a wash of a recipe of the app has no program, and cannot be repeated", () 
   assert.equal(repeatTarget(recipe, settings), null);
   assert.equal(repeatTarget({ ...recipe, programName: "Delicados" }, settings), null);
 });
+
+test("every wash of the period can be asked for, not only the last five", () => {
+  const recorded = { [IDS.state]: [] };
+  for (let day = 1; day <= 7; day += 1) {
+    recorded[IDS.state].push(point("running", at(day, 9, 0)), point("finished", at(day, 9, 30)));
+  }
+  assert.equal(washesFromHistory(recorded, roles, at(9, 18, 0)).length, 5);
+  assert.equal(washesFromHistory(recorded, roles, at(9, 18, 0), Infinity).length, 7);
+});
