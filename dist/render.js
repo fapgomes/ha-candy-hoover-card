@@ -1,0 +1,307 @@
+// The markup of the card, in its list and compact layouts.
+import { formatDuration, formatHours, formatTime } from "./format.js";
+import { t } from "./i18n.js";
+
+const MINUTE = 60_000;
+
+export const STYLES = `
+  :host { display: block; }
+  ha-card { padding: 16px; }
+  .title { font-size: 1.25em; font-weight: 500; }
+  .state { color: var(--secondary-text-color); margin-top: 2px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
+  .row:last-child { border-bottom: none; }
+  .label { color: var(--secondary-text-color); }
+  .section { color: var(--secondary-text-color); font-size: 0.8em; text-transform: uppercase;
+    letter-spacing: 0.05em; margin: 16px 0 2px; }
+  .description, .sub { color: var(--secondary-text-color); font-size: 0.9em; margin: 4px 0; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper .value { min-width: 7em; text-align: center; }
+  .stepper button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--divider-color);
+    background: none; color: var(--primary-color); font-size: 1.1em; cursor: pointer; }
+  select { background: var(--card-background-color); color: var(--primary-text-color);
+    border: 1px solid var(--divider-color); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  .switch { width: 40px; height: 22px; border-radius: 11px; border: none; position: relative; cursor: pointer;
+    background: var(--disabled-color, #888); }
+  .switch.on { background: var(--primary-color); }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+    border-radius: 50%; background: #fff; transition: left 0.15s; }
+  .switch.on::after { left: 21px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+  .chip { border: 1px solid var(--divider-color); border-radius: 16px; padding: 6px 12px; background: none;
+    color: var(--primary-text-color); font: inherit; cursor: pointer; }
+  .chip.selected { background: var(--primary-color); border-color: var(--primary-color);
+    color: var(--text-primary-color, #fff); }
+  .big { font-size: 2.2em; margin-top: 12px; }
+  .progress { height: 6px; border-radius: 3px; background: var(--divider-color); overflow: hidden; margin: 8px 0 4px; }
+  .progress div { height: 100%; background: var(--primary-color); }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .facts span { background: var(--secondary-background-color); border-radius: 6px; padding: 4px 8px; font-size: 0.9em; }
+  .notice { border-radius: 8px; padding: 8px 10px; margin-top: 12px; font-size: 0.9em; }
+  .notice.warning { background: rgba(var(--rgb-warning-color, 255, 152, 0), 0.15); color: var(--warning-color); }
+  .notice.error { background: rgba(var(--rgb-error-color, 219, 68, 55), 0.15); color: var(--error-color); }
+  .notice.ok { background: rgba(var(--rgb-success-color, 67, 160, 71), 0.15); color: var(--success-color); }
+  .notice.info { color: var(--secondary-text-color); }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .actions button { flex: 1; border-radius: 20px; padding: 9px; font: inherit; font-weight: 500; cursor: pointer;
+    border: 1px solid var(--primary-color); background: none; color: var(--primary-color); }
+  .actions button.primary {
+    background: var(--primary-color); color: var(--text-primary-color, #fff); }
+  button:disabled, select:disabled { opacity: 0.4; cursor: default; }
+`;
+
+/** Text made safe to put in markup and in attribute values. */
+export function escapeHtml(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const disabled = (off) => (off ? " disabled" : "");
+
+function temperatureText(value, unit, language) {
+  return value === 0 ? t(language, "cold") : `${value} ${unit || "°C"}`;
+}
+
+function spinText(value, language) {
+  return value === 0 ? t(language, "no_spin") : `${value} rpm`;
+}
+
+/** The text of one start setting, as the card shows its value. */
+function settingText(name, settings, language) {
+  const setting = settings[name];
+  if (name === "temperature") return temperatureText(setting.value, setting.unit, language);
+  if (name === "spinSpeed") return spinText(setting.value, language);
+  if (name === "startDelay") return setting.value === 0 ? t(language, "no_delay") : formatHours(setting.value, language);
+  return setting.options.find((option) => option.value === setting.value)?.label ?? setting.value;
+}
+
+const LABELS = { temperature: "temperature", spinSpeed: "spin_speed", startDelay: "start_delay", soilLevel: "soil_level" };
+
+function stepper(name, settings, language, off) {
+  const value = escapeHtml(settingText(name, settings, language));
+  const step = (dir, sign) =>
+    `<button data-action="step" data-setting="${name}" data-dir="${dir}" aria-label="${sign}"${disabled(off)}>${sign}</button>`;
+  return `<span class="stepper">${step(-1, "−")}<span class="value">${value}</span>${step(1, "+")}</span>`;
+}
+
+function selectControl(entityId, value, options, off) {
+  const items = options
+    .map((option) => {
+      const { value: v, label } = typeof option === "string" ? { value: option, label: option } : option;
+      return `<option value="${escapeHtml(v)}"${v === value ? " selected" : ""}>${escapeHtml(label)}</option>`;
+    })
+    .join("");
+  return `<select data-action="select" data-entity="${escapeHtml(entityId)}"${disabled(off)}>${items}</select>`;
+}
+
+function optionChips(entityId, value, options, off) {
+  return options
+    .map((option) => {
+      const { value: v, label } = typeof option === "string" ? { value: option, label: option } : option;
+      const selected = v === value ? " selected" : "";
+      return `<button data-action="option" data-entity="${escapeHtml(entityId)}" data-value="${escapeHtml(v)}" class="chip${selected}"${disabled(off)}>${escapeHtml(label)}</button>`;
+    })
+    .join("");
+}
+
+function row(label, control) {
+  return `<div class="row"><span class="label">${escapeHtml(label)}</span>${control}</div>`;
+}
+
+function switchRow(label, setting, off) {
+  const control = `<button data-action="toggle" data-entity="${escapeHtml(setting.entityId)}" data-on="${setting.on}" role="switch" aria-checked="${setting.on}" aria-label="${escapeHtml(label)}" class="switch${setting.on ? " on" : ""}"${disabled(off)}></button>`;
+  return row(label, control);
+}
+
+function kilograms(value, language) {
+  return t(language, "up_to_kg", { kg: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(value) });
+}
+
+/** "ends at 11:42" for the chosen program started now, with its delay; null when its duration is not known. */
+function endText(input) {
+  const { settings, language, locale, now } = input;
+  if (settings.durationMinutes === null) return null;
+  const delay = settings.startDelay?.value ?? 0;
+  const end = new Date(now.getTime() + (delay * 60 + settings.durationMinutes) * MINUTE);
+  return t(language, "ends_at", { time: formatTime(end, locale) });
+}
+
+/** "0h30 · ends at 11:42", or null when the duration is not known. */
+function durationText(input) {
+  const end = endText(input);
+  return end && `${formatDuration(input.settings.durationMinutes)} · ${end}`;
+}
+
+function dosingRows(settings, language, off) {
+  return [
+    settings.detergentDosing && switchRow(t(language, "detergent_dosing"), settings.detergentDosing, off),
+    settings.softenerDosing && switchRow(t(language, "softener_dosing"), settings.softenerDosing, off),
+  ]
+    .filter(Boolean)
+    .join("");
+}
+
+function programFacts(settings, language) {
+  const parts = [];
+  if (settings.loadCapacity !== null) parts.push(`<div class="sub">${escapeHtml(kilograms(settings.loadCapacity, language))}</div>`);
+  if (settings.description) parts.push(`<div class="description">${escapeHtml(settings.description)}</div>`);
+  return parts.join("");
+}
+
+function startButton(view, language) {
+  const start = view.actions.find((action) => action.action === "start");
+  const off = !start?.enabled || view.remoteOff;
+  return `<div class="actions"><button class="primary" data-action="start"${disabled(off)}>${escapeHtml(t(language, "start"))}</button></div>`;
+}
+
+function idleList(input) {
+  const { view, settings, language } = input;
+  const off = view.remoteOff;
+  const parts = [];
+  if (settings.program) {
+    parts.push(row(t(language, "program"), selectControl(settings.program.entityId, settings.program.value, settings.program.options, off)));
+    parts.push(programFacts(settings, language));
+  }
+  for (const name of ["temperature", "spinSpeed"]) {
+    if (settings[name]) parts.push(row(t(language, LABELS[name]), stepper(name, settings, language, off)));
+  }
+  if (settings.soilLevel) {
+    parts.push(row(t(language, "soil_level"), selectControl(settings.soilLevel.entityId, settings.soilLevel.value, settings.soilLevel.options, off)));
+  }
+  if (settings.startDelay) parts.push(row(t(language, "start_delay"), stepper("startDelay", settings, language, off)));
+  const dosing = dosingRows(settings, language, off);
+  const duration = durationText(input);
+  if (dosing || duration) {
+    parts.push(`<div class="section">${escapeHtml(t(language, "program_data"))}</div>`);
+    parts.push(dosing);
+    if (duration) parts.push(row(t(language, "duration"), `<span>${escapeHtml(duration)}</span>`));
+  }
+  return parts.join("");
+}
+
+function idleCompact(input) {
+  const { view, settings, language, expanded } = input;
+  const off = view.remoteOff;
+  const parts = [];
+  if (settings.program) {
+    parts.push(`<div class="chips">${optionChips(settings.program.entityId, settings.program.value, settings.program.options, off)}</div>`);
+  }
+  const names = ["temperature", "spinSpeed", "soilLevel", "startDelay"].filter((name) => settings[name]);
+  const summary = names
+    .map((name) => {
+      const selected = name === expanded ? " selected" : "";
+      return `<button data-action="expand" data-setting="${name}" class="chip${selected}" aria-label="${escapeHtml(t(language, LABELS[name]))}">${escapeHtml(settingText(name, settings, language))}</button>`;
+    })
+    .join("");
+  parts.push(`<div class="chips">${summary}</div>`);
+  if (expanded && settings[expanded]) {
+    const control =
+      expanded === "soilLevel"
+        ? `<span class="chips">${optionChips(settings.soilLevel.entityId, settings.soilLevel.value, settings.soilLevel.options, off)}</span>`
+        : stepper(expanded, settings, language, off);
+    parts.push(row(t(language, LABELS[expanded]), control));
+  }
+  parts.push(dosingRows(settings, language, off));
+  if (settings.durationMinutes !== null) {
+    parts.push(`<div class="big">${formatDuration(settings.durationMinutes)}</div>`);
+    parts.push(`<div class="sub">${escapeHtml(endText(input))}</div>`);
+  }
+  parts.push(programFacts(settings, language));
+  return parts.join("");
+}
+
+function actionButtons(view, language) {
+  if (view.actions.length === 0) return "";
+  const buttons = view.actions
+    .map(({ action, entityId, enabled }) => {
+      const off = !enabled || view.remoteOff;
+      return `<button data-action="press" data-entity="${escapeHtml(entityId ?? "")}"${disabled(off)}>${escapeHtml(t(language, action))}</button>`;
+    })
+    .join("");
+  return `<div class="actions">${buttons}</div>`;
+}
+
+function runFacts(view, language) {
+  const facts = [];
+  if (view.programName) facts.push(view.programName);
+  if (view.runTemperature !== null) facts.push(temperatureText(view.runTemperature, "°C", language));
+  if (view.runSpin !== null) facts.push(spinText(view.runSpin, language));
+  if (facts.length === 0) return "";
+  return `<div class="facts">${facts.map((fact) => `<span>${escapeHtml(fact)}</span>`).join("")}</div>`;
+}
+
+function working(input) {
+  const { view, language, locale } = input;
+  const parts = [];
+  if (view.remainingMinutes !== null) parts.push(`<div class="big">${formatDuration(view.remainingMinutes)}</div>`);
+  if (view.progress !== null) {
+    parts.push(`<div class="progress"><div style="width:${(view.progress * 100).toFixed(1)}%"></div></div>`);
+  }
+  if (view.kind === "paused") parts.push(`<div class="sub">${escapeHtml(t(language, "countdown_paused"))}</div>`);
+  else if (view.endsAt) parts.push(`<div class="sub">${escapeHtml(t(language, "ends_at", { time: formatTime(view.endsAt, locale) }))}</div>`);
+  parts.push(runFacts(view, language));
+  return parts.join("");
+}
+
+function delayed(input) {
+  const { view, language, locale, now } = input;
+  const minutes = Math.max(0, Math.round((view.startsAt.getTime() - now.getTime()) / MINUTE));
+  const parts = [
+    `<div class="big">${escapeHtml(t(language, "starts_at", { time: formatTime(view.startsAt, locale) }))}</div>`,
+    `<div class="sub">${escapeHtml(t(language, "starts_in", { duration: formatDuration(minutes) }))}`,
+  ];
+  if (view.endsAt) parts.push(` · ${escapeHtml(t(language, "ends_at", { time: formatTime(view.endsAt, locale) }))}`);
+  parts.push("</div>", runFacts(view, language));
+  return parts.join("");
+}
+
+function body(input) {
+  const { view, language, locale, layout } = input;
+  const time = (date) => formatTime(date, locale);
+  switch (view.kind) {
+    case "idle":
+      return layout === "compact" ? idleCompact(input) : idleList(input);
+    case "running":
+    case "paused":
+      return working(input);
+    case "delayed":
+      return delayed(input);
+    case "finished": {
+      const keepFresh = view.actions[0];
+      const note = keepFresh && !keepFresh.enabled ? `<div class="notice info">${escapeHtml(t(language, "keep_fresh_unavailable"))}</div>` : "";
+      return `<div class="big">${escapeHtml(t(language, "finished_at", { time: time(view.since) }))}</div><div class="notice ok">${escapeHtml(t(language, "laundry_ready"))}</div>${note}`;
+    }
+    case "keep_fresh":
+      return `<div class="sub">${escapeHtml(t(language, "keep_fresh_since", { time: time(view.since) }))}</div><div class="notice ok">${escapeHtml(t(language, "keeping_fresh"))}</div>`;
+    case "error":
+      return `<div class="notice error">${escapeHtml(t(language, "error_code", { code: view.errorCode ?? "?" }))}</div>`;
+    default:
+      return "";
+  }
+}
+
+function notices(input) {
+  const { view, language, message } = input;
+  const parts = [];
+  if (view.remoteOff) parts.push(`<div class="notice warning">${escapeHtml(t(language, "remote_off"))}</div>`);
+  if (view.tankWarning) parts.push(`<div class="notice warning">${escapeHtml(t(language, view.tankWarning))}</div>`);
+  if (message) parts.push(`<div class="notice error">${escapeHtml(t(language, "command_failed", { message }))}</div>`);
+  return parts.join("");
+}
+
+/** The inside of the card's ha-card for one moment of the machine. */
+export function renderCard(input) {
+  const { view, language, title } = input;
+  const heading = `<div class="title">${escapeHtml(title)}</div>`;
+  if (view.kind === "off") {
+    return `${heading}<div class="notice info">${escapeHtml(t(language, "off"))}</div>`;
+  }
+  const state = [view.stateText, view.phaseText].filter(Boolean).join(" · ");
+  const actions = view.kind === "idle" ? startButton(view, language) : actionButtons(view, language);
+  return `${heading}<div class="state">${escapeHtml(state)}</div>${body(input)}${notices(input)}${actions}`;
+}
