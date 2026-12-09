@@ -144,3 +144,9 @@ test("the history says when it is loading, empty or could not be read", () => {
   assert.match(html({}, { history: { status: "ready", washes: [], days: null, repeatable: [] } }), /Não há lavagens neste período\./);
   assert.match(html({}, { history: { status: "error", message: "no recorder" } }), /Não foi possível ler o histórico: no recorder/);
 });
+
+test("while a start is on its way the button waits and cannot be pressed again", () => {
+  assert.match(html({}, { starting: true }), /<button class="primary" data-action="start" disabled>A iniciar…<\/button>/);
+  assert.match(html({}, { starting: true, layout: "compact" }), /<button class="primary" data-action="start" disabled>A iniciar…<\/button>/);
+  assert.match(html(), /<button class="primary" data-action="start">Iniciar<\/button>/);
+});

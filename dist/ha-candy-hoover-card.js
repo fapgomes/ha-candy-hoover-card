@@ -33,6 +33,8 @@ class CandyHooverCard extends HTMLElement {
   _expanded = null;
   _message = null;
   _lastHtml = null;
+  /** True from a press of Start until Home Assistant answers, which can take some seconds. */
+  _starting = false;
   /** null while closed; otherwise {status: "loading" | "ready" | "error", washes, days, message}. */
   _history = null;
 
@@ -120,6 +122,7 @@ class CandyHooverCard extends HTMLElement {
         message: this._message,
         now,
         history: this._historyView(),
+        starting: this._starting,
       });
     }
     if (html === this._lastHtml) return;
@@ -248,14 +251,32 @@ class CandyHooverCard extends HTMLElement {
 
   /** Starts the chosen program, asking first when a tank the machine doses from is empty. */
   _start() {
-    if (!this._roles?.start) return;
+    if (!this._roles?.start || this._starting) return;
     if (this._view?.tankWarning) {
       this._openDialog(this._view.tankWarning);
       return;
     }
-    startProgram(this._hass, this._roles.start, false).then(
-      (result) => (result.status === "confirm" ? this._openDialog(result.warning) : this._setMessage(null)),
-      (error) => this._setMessage(error?.message ?? String(error)),
+    this._sendStart(false);
+  }
+
+  /** Presses Start, keeping it busy until the integration says whether the machine took the program. */
+  _sendStart(confirmed) {
+    this._starting = true;
+    this._render();
+    startProgram(this._hass, this._roles.start, confirmed).then(
+      (result) => {
+        this._starting = false;
+        if (result.status === "confirm") {
+          this._render();
+          this._openDialog(result.warning);
+        } else {
+          this._setMessage(null);
+        }
+      },
+      (error) => {
+        this._starting = false;
+        this._setMessage(error?.message ?? String(error));
+      },
     );
   }
 
@@ -271,7 +292,7 @@ class CandyHooverCard extends HTMLElement {
 
   _closeDialog(confirmed) {
     this._root().querySelector("dialog").close();
-    if (confirmed && this._roles?.start) this._run(startProgram(this._hass, this._roles.start, true));
+    if (confirmed && this._roles?.start && !this._starting) this._sendStart(true);
   }
 }
 

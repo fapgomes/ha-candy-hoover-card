@@ -30,7 +30,7 @@ globalThis.window = globalThis;
 globalThis.document = { documentElement: { lang: "pt" } };
 
 const { CARD_VERSION } = await import("../dist/ha-candy-hoover-card.js");
-const { makeHass, washingMachine } = await import("./fake-hass.js");
+const { NO_TANKS, makeHass, washingMachine } = await import("./fake-hass.js");
 const Card = customElements.get("candy-hoover-card");
 
 test("the card registers its element and its entry in the card picker", () => {
@@ -112,4 +112,27 @@ test("the history opens from the card, and Repeat fills in the start screen", as
 
 test("the card takes a whole section of the dashboard, and at least half of one", () => {
   assert.deepEqual(new Card().getGridOptions(), { columns: 12, min_columns: 6 });
+});
+
+test("Start waits for the machine to take the program, and a second press sends nothing", async () => {
+  const hass = makeHass({ ...washingMachine(NO_TANKS), language: "pt" });
+  let answer;
+  hass.callWS = (message) => {
+    hass.calls.push(message);
+    return new Promise((resolve, reject) => { answer = { resolve, reject }; });
+  };
+  const card = new Card();
+  card.setConfig({});
+  card.hass = hass;
+  const root = card.shadowRoot;
+  root.listeners.click(clicked({ action: "start" }));
+  await tick();
+  assert.match(root.content.innerHTML, /data-action="start" disabled>A iniciar…</);
+  root.listeners.click(clicked({ action: "start" }));
+  await tick();
+  assert.equal(hass.calls.length, 1);
+  answer.reject({ code: "home_assistant_error", message: "A máquina não confirmou o programa; o arranque foi cancelado." });
+  await tick();
+  assert.match(root.content.innerHTML, /data-action="start">Iniciar</);
+  assert.match(root.content.innerHTML, /A máquina não confirmou o programa; o arranque foi cancelado\./);
 });

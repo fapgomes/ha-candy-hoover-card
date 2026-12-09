@@ -27,6 +27,7 @@ export default {
   confirm_start: "Iniciar mesmo assim",
   cancel: "Cancelar",
   start: "Iniciar",
+  starting: "A iniciar…",
   pause: "Pausar",
   resume: "Retomar",
   stop: "Parar",

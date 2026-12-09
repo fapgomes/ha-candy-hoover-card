@@ -49,6 +49,14 @@ back as far as its recorder keeps states (10 days unless changed with
 or in the manufacturer's app is there too. The soil level of a wash is not
 recorded, so **Repeat** leaves it as the program sets it.
 
+**Repeat** needs the name of the program each wash ran, which comes from the
+**Program name** sensor of the integration (version 0.7.0 and newer). Washes
+recorded before that sensor existed show no program, and cannot be repeated.
+
+**Start** waits, showing **Starting…**, until the integration says whether the
+machine took the program, which can take some seconds. It cannot be pressed
+again meanwhile.
+
 It needs the **Candy and Hoover Appliances** integration. From its version
 0.7.0 the card also shows the name of the running program, the load capacity
 and a description of the chosen program, and how far a wash is. With an older

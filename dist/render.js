@@ -166,10 +166,12 @@ function programFacts(settings, language) {
   return parts.join("");
 }
 
-function startButton(view, language) {
+/** Start, which waits once pressed until Home Assistant says the machine took the program or not. */
+function startButton(view, language, starting) {
   const start = view.actions.find((action) => action.action === "start");
-  const off = !start?.enabled || view.remoteOff;
-  return `<div class="actions"><button class="primary" data-action="start"${disabled(off)}>${escapeHtml(t(language, "start"))}</button></div>`;
+  const off = !start?.enabled || view.remoteOff || starting;
+  const label = t(language, starting ? "starting" : "start");
+  return `<div class="actions"><button class="primary" data-action="start"${disabled(off)}>${escapeHtml(label)}</button></div>`;
 }
 
 function idleList(input) {
@@ -352,6 +354,6 @@ export function renderCard(input) {
     return `${heading}<div class="notice info">${escapeHtml(t(language, "off"))}</div>`;
   }
   const state = [view.stateText, view.phaseText].filter(Boolean).join(" · ");
-  const actions = view.kind === "idle" ? startButton(view, language) : actionButtons(view, language);
+  const actions = view.kind === "idle" ? startButton(view, language, input.starting) : actionButtons(view, language);
   return `${heading}<div class="state">${escapeHtml(state)}</div>${body(input)}${notices(input)}${actions}`;
 }
