@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-09
+
+### Fixed
+
+- **Start** waits, showing **Starting…**, until the integration says whether
+  the machine took the program, and cannot send a second start meanwhile.
+  Version 0.7.0 of the integration checks that the machine took the program,
+  which can take some seconds.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
