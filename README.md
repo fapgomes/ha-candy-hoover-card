@@ -56,7 +56,7 @@ recorded before that sensor existed show no program, and cannot be repeated.
 The programs of the manufacturer's app that it sends as a recipe, such as its
 special care programs, are not numbered programs of the machine, which keeps
 reporting the program before them. With the **App recipe** sensor of the
-integration, the card says **Program sent by the app** for them, on the card
+integration (version 0.8.0 and newer), the card says **Program sent by the app** for them, on the card
 and in the history, and does not offer to repeat them.
 
 **Statistics**, next to **History**, works out figures from the same recorded
