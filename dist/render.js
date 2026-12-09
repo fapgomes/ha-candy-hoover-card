@@ -96,7 +96,9 @@ function selectControl(entityId, value, options, off) {
       return `<option value="${escapeHtml(v)}"${v === value ? " selected" : ""}>${escapeHtml(label)}</option>`;
     })
     .join("");
-  return `<select data-action="select" data-entity="${escapeHtml(entityId)}"${disabled(off)}>${items}</select>`;
+  // Without a choice the browser would show the first option as chosen, and choosing it would send nothing.
+  const empty = value === null ? `<option value="" disabled selected hidden></option>` : "";
+  return `<select data-action="select" data-entity="${escapeHtml(entityId)}"${disabled(off)}>${empty}${items}</select>`;
 }
 
 function optionChips(entityId, value, options, off) {

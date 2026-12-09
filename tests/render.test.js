@@ -108,3 +108,9 @@ test("an unavailable machine only says it is off", () => {
 test("a failed command is reported", () => {
   assert.match(html({}, { message: "not answering" }), /O comando falhou: not answering/);
 });
+
+test("with no program chosen the list shows an empty choice, not the first program", () => {
+  const out = html({ set: { program: { state: "unknown" } } });
+  assert.match(out, /<option value="" disabled selected hidden><\/option>/);
+  assert.doesNotMatch(out, /<option value="[^"]+" selected>/);
+});
