@@ -38,3 +38,18 @@ export async function startProgram(hass, startEntityId, confirmed) {
   }
   return { status: "started" };
 }
+
+/**
+ * Fills in the start screen to wash again as before. The program goes first,
+ * because choosing it sets its saved temperature and spin speed; then the
+ * values of that wash. Starting is left to the Start button.
+ */
+export async function repeatWash(hass, target, settings) {
+  await callService(hass, "select", "select_option", settings.program.entityId, { option: target.program });
+  if (target.temperature !== null && settings.temperature) {
+    await callService(hass, "number", "set_value", settings.temperature.entityId, { value: target.temperature });
+  }
+  if (target.spinSpeed !== null && settings.spinSpeed) {
+    await callService(hass, "number", "set_value", settings.spinSpeed.entityId, { value: target.spinSpeed });
+  }
+}

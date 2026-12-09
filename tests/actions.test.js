@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TANK_ERRORS, callService, startProgram, stepValue } from "../dist/actions.js";
+import { TANK_ERRORS, callService, repeatWash, startProgram, stepValue } from "../dist/actions.js";
 import { makeHass } from "./fake-hass.js";
 
 const START = "button.maquina_iniciar";
@@ -51,4 +51,17 @@ test("callService sends a call_service message for one entity", async () => {
   assert.deepEqual(hass.calls, [
     { type: "call_service", domain: "number", service: "set_value", target: { entity_id: "number.x" }, service_data: { value: 35 } },
   ]);
+});
+
+test("repeatWash chooses the program first, then its temperature and spin speed", async () => {
+  const hass = makeHass();
+  const settings = { program: { entityId: "select.p" }, temperature: { entityId: "number.t" }, spinSpeed: { entityId: "number.s" } };
+  await repeatWash(hass, { program: "Delicados", temperature: 30, spinSpeed: null }, settings);
+  assert.deepEqual(
+    hass.calls.map((call) => [call.domain, call.service, call.target.entity_id, call.service_data]),
+    [
+      ["select", "select_option", "select.p", { option: "Delicados" }],
+      ["number", "set_value", "number.t", { value: 30 }],
+    ],
+  );
 });
