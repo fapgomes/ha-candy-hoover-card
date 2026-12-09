@@ -3,7 +3,25 @@ import assert from "node:assert/strict";
 
 // Node has no DOM: just enough of one for the module to register itself.
 const registry = new Map();
-globalThis.HTMLElement = class {};
+// A shadow root that records what the card puts in it and which listeners it adds.
+class FakeRoot {
+  content = { innerHTML: "" };
+  listeners = {};
+  activeElement = null;
+  innerHTML = "";
+  getElementById() {
+    return this.content;
+  }
+  addEventListener(type, listener) {
+    this.listeners[type] = listener;
+  }
+}
+globalThis.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = new FakeRoot();
+    return this.shadowRoot;
+  }
+};
 globalThis.customElements = {
   define: (name, constructor) => registry.set(name, constructor),
   get: (name) => registry.get(name),
@@ -12,6 +30,7 @@ globalThis.window = globalThis;
 globalThis.document = { documentElement: { lang: "pt" } };
 
 const { CARD_VERSION } = await import("../dist/ha-candy-hoover-card.js");
+const { makeHass, washingMachine } = await import("./fake-hass.js");
 const Card = customElements.get("candy-hoover-card");
 
 test("the card registers its element and its entry in the card picker", () => {
@@ -38,4 +57,19 @@ test("an unknown layout is refused", () => {
 
 test("a new card needs no settings when there is one machine", () => {
   assert.deepEqual(Card.getStubConfig(), {});
+});
+
+test("the card does not redraw under an open list, and catches up when it closes", async () => {
+  const card = new Card();
+  card.setConfig({});
+  card.hass = makeHass({ ...washingMachine(), language: "pt" });
+  const root = card.shadowRoot;
+  assert.match(root.content.innerHTML, /30 °C/);
+  root.activeElement = { tagName: "SELECT" };
+  card.hass = makeHass({ ...washingMachine({ set: { temperature: { state: "40" } } }), language: "pt" });
+  assert.match(root.content.innerHTML, /30 °C/);
+  root.activeElement = null;
+  root.listeners.focusout({});
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.match(root.content.innerHTML, /40 °C/);
 });

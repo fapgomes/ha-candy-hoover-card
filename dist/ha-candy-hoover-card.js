@@ -86,6 +86,8 @@ class CandyHooverCard extends HTMLElement {
       <div class="actions"><button data-dialog="cancel"></button><button class="primary" data-dialog="confirm"></button></div></dialog>`;
     root.addEventListener("click", (event) => this._onClick(event));
     root.addEventListener("change", (event) => this._onChange(event));
+    // A redraw held back while a list was open is done once it closes.
+    root.addEventListener("focusout", () => setTimeout(() => this._render(), 0));
     return root;
   }
 
@@ -117,8 +119,11 @@ class CandyHooverCard extends HTMLElement {
       });
     }
     if (html === this._lastHtml) return;
+    // Replacing an open list would close it and, on phones, lose the choice being made.
+    const root = this._root();
+    if (root.activeElement?.tagName === "SELECT") return;
     this._lastHtml = html;
-    this._root().getElementById("content").innerHTML = html;
+    root.getElementById("content").innerHTML = html;
   }
 
   /** Runs a call to Home Assistant, and shows its error on the card if it fails. */
@@ -176,6 +181,8 @@ class CandyHooverCard extends HTMLElement {
   _onChange(event) {
     const target = event.target;
     if (target?.dataset?.action !== "select") return;
+    // Let go of the list once chosen, so that the card shows what the choice changes.
+    target.blur?.();
     this._run(callService(this._hass, "select", "select_option", target.dataset.entity, { option: target.value }));
   }
 
