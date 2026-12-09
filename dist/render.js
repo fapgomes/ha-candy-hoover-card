@@ -18,18 +18,20 @@ export const STYLES = `
   .wash button { border-radius: 16px; padding: 4px 12px; font: inherit; cursor: pointer;
     border: 1px solid var(--primary-color); background: none; color: var(--primary-color); }
   .state { color: var(--secondary-text-color); margin-top: 2px; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
     padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
+  .row > * { min-width: 0; }
+  .row > :last-child { margin-left: auto; }
   .row:last-child { border-bottom: none; }
-  .label { color: var(--secondary-text-color); }
+  .label { color: var(--secondary-text-color); flex: 1 1 7em; }
   .section { color: var(--secondary-text-color); font-size: 0.8em; text-transform: uppercase;
     letter-spacing: 0.05em; margin: 16px 0 2px; }
   .description, .sub { color: var(--secondary-text-color); font-size: 0.9em; margin: 4px 0; }
   .stepper { display: flex; align-items: center; gap: 8px; }
-  .stepper .value { min-width: 7em; text-align: center; }
-  .stepper button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--divider-color);
+  .stepper .value { min-width: 5.5em; text-align: center; white-space: nowrap; }
+  .stepper button { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--divider-color);
     background: none; color: var(--primary-color); font-size: 1.1em; cursor: pointer; }
-  select { background: var(--card-background-color); color: var(--primary-text-color);
+  select { max-width: 100%; background: var(--card-background-color); color: var(--primary-text-color);
     border: 1px solid var(--divider-color); border-radius: 6px; padding: 6px 8px; font: inherit; }
   .switch { width: 40px; height: 22px; border-radius: 11px; border: none; position: relative; cursor: pointer;
     background: var(--disabled-color, #888); }

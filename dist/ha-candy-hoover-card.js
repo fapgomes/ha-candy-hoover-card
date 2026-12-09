@@ -54,7 +54,7 @@ class CandyHooverCard extends HTMLElement {
   }
 
   getGridOptions() {
-    return { columns: 6, min_columns: 6 };
+    return { columns: 12, min_columns: 6 };
   }
 
   static getConfigForm() {

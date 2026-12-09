@@ -109,3 +109,7 @@ test("the history opens from the card, and Repeat fills in the start screen", as
   );
   assert.doesNotMatch(root.content.innerHTML, /Últimas lavagens/);
 });
+
+test("the card takes a whole section of the dashboard, and at least half of one", () => {
+  assert.deepEqual(new Card().getGridOptions(), { columns: 12, min_columns: 6 });
+});
