@@ -104,3 +104,53 @@ export function machineView(hass, roles, now) {
     }),
   };
 }
+
+function numberSetting(hass, entityId) {
+  const value = numberOf(hass, entityId);
+  if (value === null) return null;
+  const { min, max, step, unit_of_measurement: unit } = stateOf(hass, entityId).attributes;
+  return { entityId, value, min, max, step, unit: unit ?? "" };
+}
+
+function switchSetting(hass, entityId) {
+  return valueOf(hass, entityId) === null ? null : { entityId, on: isOn(hass, entityId) };
+}
+
+/** The description of the chosen program, translated by the integration. */
+function description(hass, entityId) {
+  const key = attributeOf(hass, entityId, "description");
+  if (key === null) return null;
+  const text = hass.formatEntityAttributeValue(stateOf(hass, entityId), "description");
+  return text && text !== String(key) ? text : null;
+}
+
+/** The choices of the start screen (StartSettings in the plan). */
+export function startSettings(hass, roles) {
+  const program = stateOf(hass, roles.program);
+  const soil = valueOf(hass, roles.soilLevel);
+  const soilObj = stateOf(hass, roles.soilLevel);
+  return {
+    program: program
+      ? { entityId: roles.program, value: valueOf(hass, roles.program), options: program.attributes.options ?? [] }
+      : null,
+    temperature: numberSetting(hass, roles.temperature),
+    spinSpeed: numberSetting(hass, roles.spinSpeed),
+    startDelay: numberSetting(hass, roles.startDelay),
+    soilLevel:
+      soil === null
+        ? null
+        : {
+            entityId: roles.soilLevel,
+            value: soil,
+            options: (soilObj.attributes.options ?? []).map((value) => ({
+              value,
+              label: hass.formatEntityState(soilObj, value),
+            })),
+          },
+    detergentDosing: switchSetting(hass, roles.detergentDosing),
+    softenerDosing: switchSetting(hass, roles.softenerDosing),
+    durationMinutes: numberOf(hass, roles.programDuration),
+    loadCapacity: toNumber(attributeOf(hass, roles.program, "load_capacity")),
+    description: roles.program ? description(hass, roles.program) : null,
+  };
+}
