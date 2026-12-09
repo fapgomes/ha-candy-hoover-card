@@ -1,13 +1,13 @@
 // Candy and Hoover washing machine card for the Home Assistant dashboard.
 // Starts a program like the manufacturer's app and follows the wash to its end.
-import { callService, repeatWash, startProgram, stepValue } from "./actions.js?v=0.1.1";
-import { historyDays, historyRequest, repeatTarget, washesFromHistory } from "./history.js?v=0.1.1";
-import { findRoles, findWashingMachines, resolveDevice } from "./entities.js?v=0.1.1";
-import { t } from "./i18n.js?v=0.1.1";
-import { STYLES, escapeHtml, renderCard } from "./render.js?v=0.1.1";
-import { machineView, startSettings } from "./view.js?v=0.1.1";
+import { callService, repeatWash, startProgram, stepValue } from "./actions.js?v=0.2.0";
+import { historyDays, historyRequest, repeatTarget, washesFromHistory } from "./history.js?v=0.2.0";
+import { findRoles, findWashingMachines, resolveDevice } from "./entities.js?v=0.2.0";
+import { t } from "./i18n.js?v=0.2.0";
+import { STYLES, escapeHtml, renderCard } from "./render.js?v=0.2.0";
+import { machineView, startSettings } from "./view.js?v=0.2.0";
 
-export const CARD_VERSION = "0.1.1";
+export const CARD_VERSION = "0.2.0";
 
 const LAYOUTS = ["list", "compact"];
 

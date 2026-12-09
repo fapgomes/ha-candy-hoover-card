@@ -1,6 +1,6 @@
 // Picks the language of the card's own texts and fills them in.
-import en from "./i18n-en.js?v=0.1.1";
-import pt from "./i18n-pt.js?v=0.1.1";
+import en from "./i18n-en.js?v=0.2.0";
+import pt from "./i18n-pt.js?v=0.2.0";
 
 const TEXTS = { en, pt };
 
