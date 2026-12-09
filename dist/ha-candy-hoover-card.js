@@ -1,0 +1,225 @@
+// Candy and Hoover washing machine card for the Home Assistant dashboard.
+// Starts a program like the manufacturer's app and follows the wash to its end.
+import { callService, startProgram, stepValue } from "./actions.js";
+import { findRoles, findWashingMachines, resolveDevice } from "./entities.js";
+import { t } from "./i18n.js";
+import { STYLES, escapeHtml, renderCard } from "./render.js";
+import { machineView, startSettings } from "./view.js";
+
+export const CARD_VERSION = "0.1.0";
+
+const LAYOUTS = ["list", "compact"];
+
+const DIALOG_STYLES = `
+  dialog { border: none; border-radius: 12px; padding: 20px; max-width: 360px;
+    background: var(--card-background-color); color: var(--primary-text-color); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  .dialog-title { font-size: 1.1em; font-weight: 500; margin: 0 0 8px; }
+  .dialog-text { margin: 0; color: var(--secondary-text-color); }
+`;
+
+/** The language the dashboard is shown in, where no hass object is at hand. */
+function pageLanguage() {
+  return globalThis.document?.documentElement?.lang;
+}
+
+class CandyHooverCard extends HTMLElement {
+  _config = null;
+  _hass = null;
+  _roles = null;
+  _view = null;
+  _settings = null;
+  _expanded = null;
+  _message = null;
+  _lastHtml = null;
+
+  setConfig(config) {
+    const layout = config?.layout ?? "list";
+    if (!LAYOUTS.includes(layout)) throw new Error(`layout must be one of: ${LAYOUTS.join(", ")}`);
+    this._config = { ...config, layout };
+    this._lastHtml = null;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return this._config?.layout === "compact" ? 4 : 6;
+  }
+
+  getGridOptions() {
+    return { columns: 6, min_columns: 6 };
+  }
+
+  static getConfigForm() {
+    const language = pageLanguage();
+    return {
+      schema: [
+        { name: "device_id", selector: { device: { filter: { integration: "candy_hoover" } } } },
+        {
+          name: "layout",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: LAYOUTS.map((value) => ({ value, label: t(language, `layout_${value}`) })),
+            },
+          },
+        },
+      ],
+      computeLabel: (field) => t(language, field.name === "device_id" ? "device" : "layout"),
+    };
+  }
+
+  static getStubConfig() {
+    return {};
+  }
+
+  /** The shadow root, built on first use: the card's content and the confirmation dialog. */
+  _root() {
+    if (this.shadowRoot) return this.shadowRoot;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>${STYLES}${DIALOG_STYLES}</style><ha-card><div id="content"></div></ha-card>
+      <dialog><p class="dialog-title"></p><p class="dialog-text"></p>
+      <div class="actions"><button data-dialog="cancel"></button><button class="primary" data-dialog="confirm"></button></div></dialog>`;
+    root.addEventListener("click", (event) => this._onClick(event));
+    root.addEventListener("change", (event) => this._onChange(event));
+    return root;
+  }
+
+  _render() {
+    if (!this._config || !this._hass) return;
+    const hass = this._hass;
+    const language = hass.locale?.language;
+    const resolved = resolveDevice(hass, this._config);
+    let html;
+    if (resolved.error) {
+      this._roles = null;
+      html = `<div class="notice info">${escapeHtml(t(language, resolved.error))}</div>`;
+    } else {
+      const now = new Date();
+      this._roles = findRoles(hass, resolved.deviceId);
+      this._view = machineView(hass, this._roles, now);
+      this._settings = startSettings(hass, this._roles);
+      const machine = findWashingMachines(hass).find((candidate) => candidate.deviceId === resolved.deviceId);
+      html = renderCard({
+        view: this._view,
+        settings: this._settings,
+        layout: this._config.layout,
+        language,
+        locale: hass.locale,
+        title: this._config.title ?? machine?.name ?? t(language, "device"),
+        expanded: this._expanded,
+        message: this._message,
+        now,
+      });
+    }
+    if (html === this._lastHtml) return;
+    this._lastHtml = html;
+    this._root().getElementById("content").innerHTML = html;
+  }
+
+  /** Runs a call to Home Assistant, and shows its error on the card if it fails. */
+  _run(promise) {
+    promise.then(
+      () => this._setMessage(null),
+      (error) => this._setMessage(error?.message ?? String(error)),
+    );
+  }
+
+  _setMessage(message) {
+    this._message = message;
+    this._render();
+  }
+
+  _onClick(event) {
+    const dialogButton = event.target.closest?.("[data-dialog]");
+    if (dialogButton) {
+      this._closeDialog(dialogButton.dataset.dialog === "confirm");
+      return;
+    }
+    const target = event.target.closest?.("[data-action]");
+    if (!target || target.disabled || target.tagName === "SELECT") return;
+    const { action, entity, setting, dir, value, on } = target.dataset;
+    const hass = this._hass;
+    switch (action) {
+      case "press":
+        if (entity) this._run(callService(hass, "button", "press", entity));
+        break;
+      case "start":
+        this._start();
+        break;
+      case "step": {
+        const current = this._settings?.[setting];
+        if (current) {
+          this._run(callService(hass, "number", "set_value", current.entityId, { value: stepValue(current, Number(dir)) }));
+        }
+        break;
+      }
+      case "option":
+        this._run(callService(hass, "select", "select_option", entity, { option: value }));
+        break;
+      case "toggle":
+        this._run(callService(hass, "switch", on === "true" ? "turn_off" : "turn_on", entity));
+        break;
+      case "expand":
+        this._expanded = this._expanded === setting ? null : setting;
+        this._render();
+        break;
+      default:
+        break;
+    }
+  }
+
+  _onChange(event) {
+    const target = event.target;
+    if (target?.dataset?.action !== "select") return;
+    this._run(callService(this._hass, "select", "select_option", target.dataset.entity, { option: target.value }));
+  }
+
+  /** Starts the chosen program, asking first when a tank the machine doses from is empty. */
+  _start() {
+    if (!this._roles?.start) return;
+    if (this._view?.tankWarning) {
+      this._openDialog(this._view.tankWarning);
+      return;
+    }
+    startProgram(this._hass, this._roles.start, false).then(
+      (result) => (result.status === "confirm" ? this._openDialog(result.warning) : this._setMessage(null)),
+      (error) => this._setMessage(error?.message ?? String(error)),
+    );
+  }
+
+  _openDialog(warning) {
+    const language = this._hass.locale?.language;
+    const dialog = this._root().querySelector("dialog");
+    dialog.querySelector(".dialog-title").textContent = t(language, "confirm_title");
+    dialog.querySelector(".dialog-text").textContent = t(language, warning);
+    dialog.querySelector('[data-dialog="cancel"]').textContent = t(language, "cancel");
+    dialog.querySelector('[data-dialog="confirm"]').textContent = t(language, "confirm_start");
+    if (!dialog.open) dialog.showModal();
+  }
+
+  _closeDialog(confirmed) {
+    this._root().querySelector("dialog").close();
+    if (confirmed && this._roles?.start) this._run(startProgram(this._hass, this._roles.start, true));
+  }
+}
+
+if (!customElements.get("candy-hoover-card")) {
+  customElements.define("candy-hoover-card", CandyHooverCard);
+}
+
+window.customCards = window.customCards ?? [];
+if (!window.customCards.some((card) => card.type === "candy-hoover-card")) {
+  window.customCards.push({
+    type: "candy-hoover-card",
+    name: "Candy and Hoover washing machine",
+    description: "Start a program and follow the wash, like the manufacturer's app.",
+    documentationURL: "https://github.com/fapgomes/ha-candy-hoover-card",
+  });
+}
+
+console.info(`%c candy-hoover-card %c ${CARD_VERSION} `, "background:#03a9f4;color:#fff", "");
