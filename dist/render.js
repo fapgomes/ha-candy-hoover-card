@@ -366,20 +366,24 @@ function statisticsPanel(input) {
     parts.push(`<div class="sub">${escapeHtml(t(language, "history_empty"))}</div>`);
     return parts.join("");
   }
-  const none = "—";
-  const programs = stats.programs
-    .map((program) => `${program.appRecipe ? t(language, "app_recipe") : program.name} ${program.count}`)
-    .join(" · ");
-  const bands = BANDS.map(([key, label]) => `${t(language, label)} ${stats.temperatures[key]}`).join(" · ");
-  const rows = [
-    ["stats_washes", t(language, "stats_washes_value", { finished: stats.finished, stopped: stats.stopped })],
-    ["stats_average", stats.averageMinutes === null ? none : formatDuration(stats.averageMinutes)],
-    ["stats_total", formatDuration(stats.totalMinutes)],
-    ["stats_programs", programs || none],
-    ["stats_temperatures", bands],
-  ];
-  for (const [label, value] of rows) {
-    parts.push(`<div class="row"><span class="label">${escapeHtml(t(language, label))}</span><span>${escapeHtml(value)}</span></div>`);
+  const row = (label, value) =>
+    `<div class="row"><span class="label">${escapeHtml(label)}</span><span>${escapeHtml(String(value))}</span></div>`;
+  const section = (key) => `<div class="section">${escapeHtml(t(language, key))}</div>`;
+  parts.push(
+    row(t(language, "stats_finished"), stats.finished),
+    row(t(language, "stats_stopped"), stats.stopped),
+    row(t(language, "stats_average"), stats.averageMinutes === null ? "—" : formatDuration(stats.averageMinutes)),
+    row(t(language, "stats_total"), formatDuration(stats.totalMinutes)),
+  );
+  if (stats.programs.length > 0) {
+    parts.push(section("stats_programs"));
+    for (const program of stats.programs) {
+      parts.push(row(program.appRecipe ? t(language, "app_recipe") : program.name, program.count));
+    }
+  }
+  if (stats.finished > 0) {
+    parts.push(section("stats_temperatures"));
+    for (const [key, label] of BANDS) parts.push(row(t(language, label), stats.temperatures[key]));
   }
   parts.push(`<div class="sub">${escapeHtml(t(language, "stats_source"))}</div>`);
   return parts.join("");

@@ -136,3 +136,26 @@ test("Start waits for the machine to take the program, and a second press sends 
   assert.match(root.content.innerHTML, /data-action="start">Iniciar</);
   assert.match(root.content.innerHTML, /A máquina não confirmou o programa; o arranque foi cancelado\./);
 });
+
+test("the statistics open from the card and count every recorded wash", async () => {
+  const seconds = (day, hours, minutes) => new Date(2026, 11, day, hours, minutes).getTime() / 1000;
+  const states = [];
+  for (let day = 1; day <= 7; day += 1) states.push({ s: "running", lu: seconds(day, 9, 0) }, { s: "finished", lu: seconds(day, 9, 40) });
+  const recorded = {
+    "sensor.maquina_estado": states,
+    "sensor.maquina_nome_do_programa": [{ s: "Delicados", lu: seconds(1, 9, 0) }],
+    "sensor.maquina_temperatura": [{ s: "30", lu: seconds(1, 9, 0) }],
+  };
+  const hass = makeHass({ ...washingMachine(), language: "pt", responses: [{ result: recorded }] });
+  const card = new Card();
+  card.setConfig({});
+  card.hass = hass;
+  const root = card.shadowRoot;
+  root.listeners.click(clicked({ action: "statistics" }));
+  await tick();
+  assert.equal(hass.calls[0].type, "history/history_during_period");
+  assert.match(root.content.innerHTML, /Lavagens terminadas<\/span><span>7</);
+  assert.match(root.content.innerHTML, /Delicados<\/span><span>7</);
+  root.listeners.click(clicked({ action: "statistics" }));
+  assert.match(root.content.innerHTML, /data-action="start"/);
+});

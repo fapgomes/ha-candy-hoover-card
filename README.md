@@ -59,6 +59,14 @@ reporting the program before them. With the **App recipe** sensor of the
 integration, the card says **Program sent by the app** for them, on the card
 and in the history, and does not offer to repeat them.
 
+**Statistics**, next to **History**, works out figures from the same recorded
+washes: how many finished and how many were stopped, the average time of a
+finished wash, the time spent washing, the most used programs and how many
+washes ran cold, up to 30 °C, at 40–50 °C and at 60–90 °C. It covers the days
+the recorder keeps, which its title says. The totals of the manufacturer's app,
+its maintenance counters and its load and consumption figures are not kept by
+the machine on your network, so they are not there.
+
 **Start** waits, showing **Starting…**, until the integration says whether the
 machine took the program, which can take some seconds. It cannot be pressed
 again meanwhile.

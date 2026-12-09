@@ -180,11 +180,13 @@ test("the card offers its statistics next to the history", () => {
 test("the statistics show the washes of the recorded days", () => {
   const out = html({}, { statistics: { status: "ready", days: 9, stats } });
   assert.match(out, /Últimos 9 dias</);
-  assert.match(out, /Lavagens<\/span><span>6 terminadas · 2 interrompidas</);
-  assert.match(out, /Tempo médio<\/span><span>0h52</);
-  assert.match(out, /Tempo a lavar<\/span><span>5h12</);
-  assert.match(out, /Mais usados<\/span><span>Delicados 3 · Programa enviado pela app 1</);
-  assert.match(out, /Temperatura<\/span><span>Frio 1 · até 30 °C 4 · 40–50 °C 1 · 60–90 °C 0</);
+  const row = (label, value) => new RegExp(`<div class="row"><span class="label">${label}</span><span>${value}</span></div>`);
+  assert.match(out, row("Lavagens terminadas", "6"));
+  assert.match(out, row("Lavagens interrompidas", "2"));
+  assert.match(out, row("Tempo médio", "0h52"));
+  assert.match(out, row("Tempo a lavar", "5h12"));
+  assert.match(out, /Mais usados<\/div><div class="row"><span class="label">Delicados<\/span><span>3<\/span><\/div><div class="row"><span class="label">Programa enviado pela app<\/span><span>1<\/span><\/div>/);
+  assert.match(out, /Temperatura<\/div>.*Frio<\/span><span>1<.*Até 30 °C<\/span><span>4<.*40–50 °C<\/span><span>1<.*60–90 °C<\/span><span>0</);
   assert.match(out, /data-action="statistics"[^>]*>Voltar</);
   assert.doesNotMatch(out, /data-action="history"/);
   assert.doesNotMatch(out, /data-action="start"/);
@@ -195,7 +197,7 @@ test("the statistics of one day, with nothing finished, and while loading or fai
   const out = html({}, { statistics: { status: "ready", days: 1, stats: empty } });
   assert.match(out, /Último dia</);
   assert.match(out, /Tempo médio<\/span><span>—</);
-  assert.match(out, /Mais usados<\/span><span>—</);
+  assert.doesNotMatch(out, /Mais usados/);
   assert.match(html({}, { statistics: { status: "ready", days: null, stats: { ...empty, stopped: 0, totalMinutes: 0 } } }), /Não há lavagens neste período\./);
   assert.match(html({}, { statistics: { status: "loading" } }), /A carregar…/);
   assert.match(html({}, { statistics: { status: "error", message: "no recorder" } }), /Não foi possível ler o histórico: no recorder/);

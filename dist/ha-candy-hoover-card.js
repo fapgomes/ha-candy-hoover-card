@@ -1,7 +1,8 @@
 // Candy and Hoover washing machine card for the Home Assistant dashboard.
 // Starts a program like the manufacturer's app and follows the wash to its end.
 import { callService, repeatWash, startProgram, stepValue } from "./actions.js?v=0.2.0";
-import { historyDays, historyRequest, repeatTarget, washesFromHistory } from "./history.js?v=0.2.0";
+import { HISTORY_WASHES, historyDays, historyRequest, repeatTarget, washesFromHistory } from "./history.js?v=0.2.0";
+import { washStatistics } from "./stats.js?v=0.2.0";
 import { findRoles, findWashingMachines, resolveDevice } from "./entities.js?v=0.2.0";
 import { t } from "./i18n.js?v=0.2.0";
 import { STYLES, escapeHtml, renderCard } from "./render.js?v=0.2.0";
@@ -35,8 +36,8 @@ class CandyHooverCard extends HTMLElement {
   _lastHtml = null;
   /** True from a press of Start until Home Assistant answers, which can take some seconds. */
   _starting = false;
-  /** null while closed; otherwise {status: "loading" | "ready" | "error", washes, days, message}. */
-  _history = null;
+  /** The open panel, or null: {kind: "history" | "statistics", status: "loading" | "ready" | "error", washes, days, message}. */
+  _panel = null;
 
   setConfig(config) {
     const layout = config?.layout ?? "list";
@@ -122,6 +123,7 @@ class CandyHooverCard extends HTMLElement {
         message: this._message,
         now,
         history: this._historyView(),
+        statistics: this._statisticsView(),
         starting: this._starting,
       });
     }
@@ -133,53 +135,62 @@ class CandyHooverCard extends HTMLElement {
     root.getElementById("content").innerHTML = html;
   }
 
-  /** The open history, with which washes can be repeated right now. */
+  /** The open history: its last washes, and which of them can be repeated right now. */
   _historyView() {
-    if (!this._history) return null;
+    if (this._panel?.kind !== "history") return null;
     const idle = this._view?.kind === "idle";
-    const washes = this._history.washes ?? [];
+    const washes = (this._panel.washes ?? []).slice(0, HISTORY_WASHES);
     return {
-      ...this._history,
+      ...this._panel,
       washes,
       repeatable: washes.map((wash) => idle && repeatTarget(wash, this._settings) !== null),
     };
   }
 
-  /** Opens the history and reads the last washes from the recorder, or closes it. */
-  _toggleHistory() {
-    if (this._history) {
-      this._history = null;
+  /** The open statistics, worked out from every recorded wash. */
+  _statisticsView() {
+    if (this._panel?.kind !== "statistics") return null;
+    const { status, days, message, washes } = this._panel;
+    return { status, days, message, stats: washes ? washStatistics(washes) : null };
+  }
+
+  /** Opens a panel and reads the recorded washes for it, or closes it when it is open. */
+  _togglePanel(kind) {
+    if (this._panel?.kind === kind) {
+      this._panel = null;
       this._render();
       return;
     }
     const roles = this._roles;
     if (!roles?.state) return;
     const now = new Date();
-    this._history = { status: "loading" };
+    const panel = { kind, status: "loading" };
+    this._panel = panel;
     this._render();
     this._hass.callWS(historyRequest(roles, now)).then(
       (response) => {
-        if (!this._history) return;
-        this._history = {
+        if (this._panel !== panel) return;
+        this._panel = {
+          kind,
           status: "ready",
-          washes: washesFromHistory(response ?? {}, roles, now),
+          washes: washesFromHistory(response ?? {}, roles, now, Infinity),
           days: historyDays(response ?? {}, roles, now),
         };
         this._render();
       },
       (error) => {
-        if (!this._history) return;
-        this._history = { status: "error", message: error?.message ?? String(error) };
+        if (this._panel !== panel) return;
+        this._panel = { kind, status: "error", message: error?.message ?? String(error) };
         this._render();
       },
     );
   }
 
   _repeat(index) {
-    const wash = this._history?.washes?.[index];
+    const wash = this._historyView()?.washes[index];
     const target = wash && repeatTarget(wash, this._settings);
     if (!target) return;
-    this._history = null;
+    this._panel = null;
     this._run(repeatWash(this._hass, target, this._settings));
   }
 
@@ -227,7 +238,8 @@ class CandyHooverCard extends HTMLElement {
         this._run(callService(hass, "switch", on === "true" ? "turn_off" : "turn_on", entity));
         break;
       case "history":
-        this._toggleHistory();
+      case "statistics":
+        this._togglePanel(action);
         break;
       case "repeat":
         this._repeat(Number(target.dataset.index));

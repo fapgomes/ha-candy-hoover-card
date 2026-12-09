@@ -7,8 +7,8 @@ const DAY = 86_400_000;
 const MINUTE = 60_000;
 /** How far back the card asks for; the recorder may keep less. */
 export const HISTORY_DAYS = 30;
-/** How many washes the card lists. */
-const WASHES = 5;
+/** How many washes the history lists. */
+export const HISTORY_WASHES = 5;
 /** The program sensors catch up with the state within a poll or two. */
 const SETTLE = 2 * MINUTE;
 
@@ -51,7 +51,7 @@ function toNumber(value) {
 }
 
 /** The washes in the recorded states, most recent first: the last few, or as many as asked. */
-export function washesFromHistory(response, roles, now, limit = WASHES) {
+export function washesFromHistory(response, roles, now, limit = HISTORY_WASHES) {
   const program = timeline(response, roles.programName);
   const temperature = timeline(response, roles.runTemperature);
   const spin = timeline(response, roles.runSpin);
