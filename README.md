@@ -34,6 +34,19 @@ follows the wash to its end.
 While remote control is off on the machine, the card shows everything but its
 buttons cannot be pressed.
 
+**History** in the corner of the card lists the last five washes: when each
+started, the program, temperature, spin speed, how long it took, and whether it
+finished, was stopped or is still going. The title says how many days of
+history there were to read. **Repeat** fills in the start screen with the
+program, temperature and spin speed of that wash, for a program that is still
+saved; pressing **Start** is still up to you.
+
+The washes come from what Home Assistant records of the machine, so they reach
+back as far as its recorder keeps states (10 days unless changed with
+`purge_keep_days`) and at most 30 days. A wash that was started on the machine
+or in the manufacturer's app is there too. The soil level of a wash is not
+recorded, so **Repeat** leaves it as the program sets it.
+
 It needs the **Candy and Hoover Appliances** integration. From its version
 0.7.0 the card also shows the name of the running program, the load capacity
 and a description of the chosen program, and how far a wash is. With an older

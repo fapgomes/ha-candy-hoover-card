@@ -1,6 +1,7 @@
 // Candy and Hoover washing machine card for the Home Assistant dashboard.
 // Starts a program like the manufacturer's app and follows the wash to its end.
-import { callService, startProgram, stepValue } from "./actions.js?v=0.1.0";
+import { callService, repeatWash, startProgram, stepValue } from "./actions.js?v=0.1.0";
+import { historyDays, historyRequest, repeatTarget, washesFromHistory } from "./history.js?v=0.1.0";
 import { findRoles, findWashingMachines, resolveDevice } from "./entities.js?v=0.1.0";
 import { t } from "./i18n.js?v=0.1.0";
 import { STYLES, escapeHtml, renderCard } from "./render.js?v=0.1.0";
@@ -32,6 +33,8 @@ class CandyHooverCard extends HTMLElement {
   _expanded = null;
   _message = null;
   _lastHtml = null;
+  /** null while closed; otherwise {status: "loading" | "ready" | "error", washes, days, message}. */
+  _history = null;
 
   setConfig(config) {
     const layout = config?.layout ?? "list";
@@ -116,6 +119,7 @@ class CandyHooverCard extends HTMLElement {
         expanded: this._expanded,
         message: this._message,
         now,
+        history: this._historyView(),
       });
     }
     if (html === this._lastHtml) return;
@@ -124,6 +128,56 @@ class CandyHooverCard extends HTMLElement {
     if (root.activeElement?.tagName === "SELECT") return;
     this._lastHtml = html;
     root.getElementById("content").innerHTML = html;
+  }
+
+  /** The open history, with which washes can be repeated right now. */
+  _historyView() {
+    if (!this._history) return null;
+    const idle = this._view?.kind === "idle";
+    const washes = this._history.washes ?? [];
+    return {
+      ...this._history,
+      washes,
+      repeatable: washes.map((wash) => idle && repeatTarget(wash, this._settings) !== null),
+    };
+  }
+
+  /** Opens the history and reads the last washes from the recorder, or closes it. */
+  _toggleHistory() {
+    if (this._history) {
+      this._history = null;
+      this._render();
+      return;
+    }
+    const roles = this._roles;
+    if (!roles?.state) return;
+    const now = new Date();
+    this._history = { status: "loading" };
+    this._render();
+    this._hass.callWS(historyRequest(roles, now)).then(
+      (response) => {
+        if (!this._history) return;
+        this._history = {
+          status: "ready",
+          washes: washesFromHistory(response ?? {}, roles, now),
+          days: historyDays(response ?? {}, roles, now),
+        };
+        this._render();
+      },
+      (error) => {
+        if (!this._history) return;
+        this._history = { status: "error", message: error?.message ?? String(error) };
+        this._render();
+      },
+    );
+  }
+
+  _repeat(index) {
+    const wash = this._history?.washes?.[index];
+    const target = wash && repeatTarget(wash, this._settings);
+    if (!target) return;
+    this._history = null;
+    this._run(repeatWash(this._hass, target, this._settings));
   }
 
   /** Runs a call to Home Assistant, and shows its error on the card if it fails. */
@@ -168,6 +222,12 @@ class CandyHooverCard extends HTMLElement {
         break;
       case "toggle":
         this._run(callService(hass, "switch", on === "true" ? "turn_off" : "turn_on", entity));
+        break;
+      case "history":
+        this._toggleHistory();
+        break;
+      case "repeat":
+        this._repeat(Number(target.dataset.index));
         break;
       case "expand":
         this._expanded = this._expanded === setting ? null : setting;

@@ -73,3 +73,39 @@ test("the card does not redraw under an open list, and catches up when it closes
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.match(root.content.innerHTML, /40 °C/);
 });
+
+/** A clicked element, as the card's click listener sees it. */
+function clicked(dataset) {
+  const element = { dataset, disabled: false, tagName: "BUTTON" };
+  element.closest = (selector) => (selector === "[data-action]" ? element : null);
+  return { target: element };
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("the history opens from the card, and Repeat fills in the start screen", async () => {
+  const seconds = (hours, minutes) => new Date(2026, 11, 9, hours, minutes).getTime() / 1000;
+  const recorded = {
+    "sensor.maquina_estado": [{ s: "running", lu: seconds(9, 0) }, { s: "finished", lu: seconds(9, 56) }, { s: "idle", lu: seconds(10, 30) }],
+    "sensor.maquina_nome_do_programa": [{ s: "Delicados", lu: seconds(9, 0) }],
+    "sensor.maquina_temperatura": [{ s: "30", lu: seconds(9, 0) }],
+    "sensor.maquina_centrifugacao": [{ s: "400", lu: seconds(9, 0) }],
+  };
+  const hass = makeHass({ ...washingMachine(), language: "pt", responses: [{ result: recorded }] });
+  const card = new Card();
+  card.setConfig({});
+  card.hass = hass;
+  const root = card.shadowRoot;
+  root.listeners.click(clicked({ action: "history" }));
+  await tick();
+  assert.equal(hass.calls[0].type, "history/history_during_period");
+  assert.match(root.content.innerHTML, /Últimas lavagens · 1 dia/);
+  assert.match(root.content.innerHTML, /Delicados · 30 °C · 400 rpm · 0h56/);
+  root.listeners.click(clicked({ action: "repeat", index: "0" }));
+  await tick();
+  assert.deepEqual(
+    hass.calls.slice(1).map((call) => [call.service, call.service_data]),
+    [["select_option", { option: "Delicados" }], ["set_value", { value: 30 }], ["set_value", { value: 400 }]],
+  );
+  assert.doesNotMatch(root.content.innerHTML, /Últimas lavagens/);
+});
