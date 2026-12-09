@@ -21,7 +21,7 @@ export function historyRequest(roles, now) {
   return {
     type: "history/history_during_period",
     start_time: new Date(now.getTime() - HISTORY_DAYS * DAY).toISOString(),
-    entity_ids: [roles.state, roles.programName, roles.runTemperature, roles.runSpin].filter(Boolean),
+    entity_ids: [roles.state, roles.programName, roles.runTemperature, roles.runSpin, roles.recipe].filter(Boolean),
     include_start_time_state: false,
     minimal_response: true,
     no_attributes: true,
@@ -55,17 +55,21 @@ export function washesFromHistory(response, roles, now) {
   const program = timeline(response, roles.programName);
   const temperature = timeline(response, roles.runTemperature);
   const spin = timeline(response, roles.runSpin);
+  const recipe = timeline(response, roles.recipe);
   const washes = [];
   let current = null;
 
   const close = (end, result) => {
     const settled = current.start.getTime() + SETTLE;
+    const appRecipe = valueAt(recipe, settled) !== null;
     washes.push({
       start: current.start,
       end,
       minutes: Math.round(((end ?? now).getTime() - current.start.getTime()) / MINUTE),
       result,
-      programName: valueAt(program, settled),
+      // A recipe of the app leaves the program before it in the machine's report.
+      programName: appRecipe ? null : valueAt(program, settled),
+      appRecipe,
       temperature: toNumber(valueAt(temperature, settled)),
       spinSpeed: toNumber(valueAt(spin, settled)),
     });
@@ -93,6 +97,6 @@ export function historyDays(response, roles, now) {
 
 /** What to choose on the start screen to wash again as then, or null when that program is no longer saved. */
 export function repeatTarget(wash, settings) {
-  if (!wash.programName || !settings.program?.options.includes(wash.programName)) return null;
+  if (wash.appRecipe || !wash.programName || !settings.program?.options.includes(wash.programName)) return null;
   return { program: wash.programName, temperature: wash.temperature, spinSpeed: wash.spinSpeed };
 }

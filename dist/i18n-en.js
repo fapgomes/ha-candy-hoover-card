@@ -27,6 +27,7 @@ export default {
   confirm_start: "Start anyway",
   cancel: "Cancel",
   start: "Start",
+  app_recipe: "Program sent by the app",
   starting: "Starting…",
   pause: "Pause",
   resume: "Resume",

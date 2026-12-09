@@ -150,3 +150,16 @@ test("while a start is on its way the button waits and cannot be pressed again",
   assert.match(html({}, { starting: true, layout: "compact" }), /<button class="primary" data-action="start" disabled>A iniciar…<\/button>/);
   assert.match(html(), /<button class="primary" data-action="start">Iniciar<\/button>/);
 });
+
+test("a running recipe of the app says where it came from", () => {
+  const out = html({ set: { ...running, recipe: { state: "D_4" }, programName: { state: "unknown" } } });
+  assert.match(out, /<span>Programa enviado pela app<\/span>/);
+  assert.doesNotMatch(out, /Rápido 30 min/);
+});
+
+test("a wash of a recipe of the app says so in the history", () => {
+  const wash = { start: NOW, end: NOW, minutes: 40, result: "finished", programName: null, appRecipe: true, temperature: null, spinSpeed: null };
+  const out = html({}, { history: { status: "ready", washes: [wash], days: 2, repeatable: [false] } });
+  assert.match(out, /Programa enviado pela app · 0h40/);
+  assert.match(out, /data-action="repeat" data-index="0" disabled/);
+});

@@ -120,3 +120,11 @@ test("the program name is left out when the integration does not know it", () =>
   assert.equal(view({ set: { programName: { state: "unknown" } } }).programName, null);
   assert.equal(view().programName, "Rápido 30 min");
 });
+
+test("a recipe sent by the app is said so, not named after the program before it", () => {
+  const v = view({ set: { ...running, recipe: { state: "D_4" }, programName: { state: "unknown" } } });
+  assert.equal(v.appRecipe, true);
+  assert.equal(v.programName, null);
+  assert.equal(view({ set: running }).appRecipe, false);
+  assert.equal(view({ set: running, omit: OLD_INTEGRATION }).appRecipe, false);
+});

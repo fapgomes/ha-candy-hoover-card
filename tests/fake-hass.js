@@ -8,6 +8,7 @@ export const ROLE_SPECS = {
   delayedStart: ["sensor", "delayed_start", "sensor.maquina_inicio_atrasado"],
   programName: ["sensor", "program_name", "sensor.maquina_nome_do_programa"],
   programNumber: ["sensor", "program", "sensor.maquina_programa"],
+  recipe: ["sensor", "recipe", "sensor.maquina_receita_da_app"],
   runTemperature: ["sensor", null, "sensor.maquina_temperatura"],
   runSpin: ["sensor", "spin_speed", "sensor.maquina_centrifugacao"],
   programDuration: ["sensor", "program_duration", "sensor.maquina_duracao_do_programa"],
@@ -45,6 +46,7 @@ function defaultStates() {
     delayedStart: { state: "0" },
     programName: { state: "Rápido 30 min", attributes: { known_program: "rapid_30", known_model: "axi_10" } },
     programNumber: { state: "13" },
+    recipe: { state: "unknown" },
     runTemperature: { state: "30" },
     runSpin: { state: "1000" },
     programDuration: { state: "30" },
@@ -107,7 +109,7 @@ export function washingMachine({ deviceId = "machine1", name = "Máquina", set =
 export const NO_TANKS = ["keepFresh", "detergentEmpty", "softenerEmpty", "detergentDosing", "softenerDosing"];
 
 /** Roles integration 0.6.1 does not have. */
-export const OLD_INTEGRATION = ["keepFresh", "programName"];
+export const OLD_INTEGRATION = ["keepFresh", "programName", "recipe"];
 
 /**
  * The hass object.

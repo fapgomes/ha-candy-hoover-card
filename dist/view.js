@@ -86,7 +86,9 @@ export function machineView(hass, roles, now) {
     kind,
     stateText: kind === "off" ? "" : hass.formatEntityState(stateObj),
     phaseText: working && valueOf(hass, roles.phase) !== null ? hass.formatEntityState(stateOf(hass, roles.phase)) : null,
-    programName: valueOf(hass, roles.programName),
+    // While a recipe of the app is loaded the machine still reports the program before it.
+    programName: valueOf(hass, roles.recipe) === null ? valueOf(hass, roles.programName) : null,
+    appRecipe: valueOf(hass, roles.recipe) !== null,
     runTemperature: working || kind === "delayed" ? numberOf(hass, roles.runTemperature) : null,
     runSpin: working || kind === "delayed" ? numberOf(hass, roles.runSpin) : null,
     remainingMinutes: remaining,

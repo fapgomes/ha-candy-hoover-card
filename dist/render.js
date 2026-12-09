@@ -243,7 +243,8 @@ function actionButtons(view, language) {
 
 function runFacts(view, language) {
   const facts = [];
-  if (view.programName) facts.push(view.programName);
+  if (view.appRecipe) facts.push(t(language, "app_recipe"));
+  else if (view.programName) facts.push(view.programName);
   if (view.runTemperature !== null) facts.push(temperatureText(view.runTemperature, "°C", language));
   if (view.runSpin !== null) facts.push(spinText(view.runSpin, language));
   if (facts.length === 0) return "";
@@ -329,7 +330,7 @@ function historyPanel(input) {
     return parts.join("");
   }
   history.washes.forEach((wash, index) => {
-    const facts = [wash.programName, wash.temperature !== null && temperatureText(wash.temperature, "°C", language),
+    const facts = [wash.appRecipe ? t(language, "app_recipe") : wash.programName, wash.temperature !== null && temperatureText(wash.temperature, "°C", language),
       wash.spinSpeed !== null && spinText(wash.spinSpeed, language), formatDuration(wash.minutes)]
       .filter((fact) => fact !== null && fact !== false)
       .join(" · ");

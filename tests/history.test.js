@@ -59,9 +59,9 @@ const response = {
 test("washes are rebuilt from the state, most recent first", () => {
   const washes = washesFromHistory(response, roles, at(9, 18, 0));
   assert.deepEqual(washes, [
-    { start: at(9, 17, 0), end: null, minutes: 60, result: "running", programName: "Eco 20 °C", temperature: 20, spinSpeed: 400 },
-    { start: at(8, 7, 0), end: at(8, 7, 14), minutes: 14, result: "stopped", programName: "Delicados", temperature: 30, spinSpeed: 400 },
-    { start: at(7, 9, 0), end: at(7, 10, 0), minutes: 60, result: "finished", programName: "Total Care", temperature: 40, spinSpeed: 1000 },
+    { start: at(9, 17, 0), end: null, minutes: 60, result: "running", programName: "Eco 20 °C", appRecipe: false, temperature: 20, spinSpeed: 400 },
+    { start: at(8, 7, 0), end: at(8, 7, 14), minutes: 14, result: "stopped", programName: "Delicados", appRecipe: false, temperature: 30, spinSpeed: 400 },
+    { start: at(7, 9, 0), end: at(7, 10, 0), minutes: 60, result: "finished", programName: "Total Care", appRecipe: false, temperature: 40, spinSpeed: 1000 },
   ]);
 });
 
@@ -115,4 +115,22 @@ test("the days the history covers run from its oldest recorded state", () => {
   assert.equal(historyDays(response, roles, at(9, 18, 0)), 3);
   assert.equal(historyDays({ [IDS.state]: [point("idle", at(9, 17, 0))] }, roles, at(9, 18, 0)), 1);
   assert.equal(historyDays({}, roles, at(9, 18, 0)), null);
+});
+
+test("a wash of a recipe of the app has no program, and cannot be repeated", () => {
+  const withRecipe = { ...roles, recipe: IDS.recipe };
+  assert.deepEqual(historyRequest(withRecipe, at(9, 18, 0)).entity_ids, [IDS.state, IDS.programName, IDS.runTemperature, IDS.runSpin, IDS.recipe]);
+  const recorded = {
+    [IDS.state]: [point("running", at(8, 7, 0)), point("finished", at(8, 7, 40)), point("running", at(9, 9, 0)), point("finished", at(9, 9, 30))],
+    [IDS.programName]: [point("Delicados", at(8, 7, 0)), point("unknown", at(9, 9, 0))],
+    [IDS.recipe]: [point("unknown", at(8, 6, 0)), point("D_4", at(9, 9, 0)), point("unknown", at(9, 9, 30))],
+  };
+  const [recipe, delicates] = washesFromHistory(recorded, withRecipe, at(9, 18, 0));
+  assert.equal(recipe.appRecipe, true);
+  assert.equal(recipe.programName, null);
+  assert.equal(delicates.appRecipe, false);
+  assert.equal(delicates.programName, "Delicados");
+  const settings = { program: { options: ["Delicados"] } };
+  assert.equal(repeatTarget(recipe, settings), null);
+  assert.equal(repeatTarget({ ...recipe, programName: "Delicados" }, settings), null);
 });

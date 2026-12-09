@@ -13,6 +13,8 @@ const ROLES = {
   delayedStart: ["sensor", "delayed_start"],
   programName: ["sensor", "program_name"],
   programNumber: ["sensor", "program"],
+  /** A recipe the app sent, which the machine does not report as a numbered program. */
+  recipe: ["sensor", "recipe"],
   runTemperature: ["sensor", null],
   runSpin: ["sensor", "spin_speed"],
   programDuration: ["sensor", "program_duration"],
