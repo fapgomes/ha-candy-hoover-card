@@ -8,6 +8,8 @@ follows the wash to its end.
 > This is an unofficial community project. It is not affiliated with, endorsed
 > by or supported by Candy, Hoover or Haier.
 
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=fapgomes&repository=ha-candy-hoover-card&category=plugin)
+
 ## What it does
 
 - **Before a wash**: the start screen, in the order of the manufacturer's app.
@@ -136,6 +138,16 @@ actions:
 To be told when the machine goes on to Keep Fresh, add a second trigger with
 `to: keep_fresh`.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+[GPL-3.0-only](LICENSE).
+
+## Support the project
+
+If this project is useful to you, consider buying me a coffee to help keep it going:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-fapgomes-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/fapgomes)
