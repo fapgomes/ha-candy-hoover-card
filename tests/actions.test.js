@@ -65,3 +65,11 @@ test("repeatWash chooses the program first, then its temperature and spin speed"
     ],
   );
 });
+
+test("a start the integration refuses for another reason is not taken for a tank warning, nor pressed again", async () => {
+  const refused = { code: "service_validation_error", translation_key: "keep_fresh_with_delay", message: "Keep Fresh cannot wait." };
+  const hass = makeHass({ responses: [{ error: refused }] });
+  await assert.rejects(startProgram(hass, "button.maquina_iniciar", false), (error) => error === refused);
+  await assert.rejects(startProgram(makeHass({ responses: [{ error: refused }] }), "button.maquina_iniciar", true), (error) => error === refused);
+  assert.equal(hass.calls.length, 1);
+});
