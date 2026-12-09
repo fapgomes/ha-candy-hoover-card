@@ -1,6 +1,6 @@
 // The markup of the card, in its list and compact layouts.
-import { formatDayTime, formatDuration, formatHours, formatTime } from "./format.js?v=0.2.0";
-import { t } from "./i18n.js?v=0.2.0";
+import { formatDayTime, formatDuration, formatHours, formatTime } from "./format.js?v=0.3.0";
+import { t } from "./i18n.js?v=0.3.0";
 
 const MINUTE = 60_000;
 

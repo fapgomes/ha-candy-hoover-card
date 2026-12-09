@@ -35,7 +35,7 @@ const Card = customElements.get("candy-hoover-card");
 
 test("the card registers its element and its entry in the card picker", () => {
   assert.ok(Card);
-  assert.equal(CARD_VERSION, "0.2.0");
+  assert.equal(CARD_VERSION, "0.3.0");
   const entry = window.customCards.find((card) => card.type === "candy-hoover-card");
   assert.ok(entry);
   assert.equal(entry.documentationURL, "https://github.com/fapgomes/ha-candy-hoover-card");
