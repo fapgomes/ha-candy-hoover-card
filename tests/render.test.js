@@ -99,10 +99,10 @@ test("program names are text, never markup", () => {
   assert.equal(escapeHtml("<a href='x'>"), "&lt;a href=&#39;x&#39;&gt;");
 });
 
-test("an unavailable machine only says it is off", () => {
+test("an unavailable machine says it is off, and its history can still be opened", () => {
   const out = html({ set: { state: { state: "unavailable" } } });
   assert.match(out, /A máquina sai da rede quando é desligada/);
-  assert.doesNotMatch(out, /data-action/);
+  assert.deepEqual(out.match(/data-action="[a-z_]+"/g), ['data-action="history"']);
 });
 
 test("a failed command is reported", () => {
@@ -113,4 +113,34 @@ test("with no program chosen the list shows an empty choice, not the first progr
   const out = html({ set: { program: { state: "unknown" } } });
   assert.match(out, /<option value="" disabled selected hidden><\/option>/);
   assert.doesNotMatch(out, /<option value="[^"]+" selected>/);
+});
+
+const washes = [
+  { start: new Date(2026, 11, 9, 9, 0), end: null, minutes: 23, result: "running", programName: "Eco 20 °C", temperature: 20, spinSpeed: 1000 },
+  { start: new Date(2026, 11, 8, 7, 0), end: new Date(2026, 11, 8, 7, 14), minutes: 14, result: "stopped", programName: null, temperature: 0, spinSpeed: 400 },
+];
+
+test("the history lists the last washes, with the days it covers in its title", () => {
+  const out = html({}, { history: { status: "ready", washes, days: 3, repeatable: [true, false] } });
+  assert.match(out, /Últimas lavagens · 3 dias/);
+  assert.match(out, /Eco 20 °C/);
+  assert.match(out, /20 °C/);
+  assert.match(out, /0h23/);
+  assert.match(out, /A decorrer/);
+  assert.match(out, /Interrompida/);
+  assert.match(out, /Frio/);
+  assert.match(out, /<button data-action="repeat" data-index="0">Repetir<\/button>/);
+  assert.match(out, /<button data-action="repeat" data-index="1" disabled>Repetir<\/button>/);
+  assert.match(out, /data-action="history"[^>]*>Voltar</);
+  assert.doesNotMatch(out, /data-action="start"/);
+});
+
+test("one day of history is written in the singular", () => {
+  assert.match(html({}, { history: { status: "ready", washes, days: 1, repeatable: [false, false] } }), /Últimas lavagens · 1 dia</);
+});
+
+test("the history says when it is loading, empty or could not be read", () => {
+  assert.match(html({}, { history: { status: "loading" } }), /A carregar…/);
+  assert.match(html({}, { history: { status: "ready", washes: [], days: null, repeatable: [] } }), /Não há lavagens neste período\./);
+  assert.match(html({}, { history: { status: "error", message: "no recorder" } }), /Não foi possível ler o histórico: no recorder/);
 });

@@ -19,3 +19,9 @@ export function formatHours(hours, language) {
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(hours);
   return `${number} h`;
 }
+
+/** A short day and a time: "qua., 9/12 · 11:42". */
+export function formatDayTime(date, locale) {
+  const day = new Intl.DateTimeFormat(locale?.language, { weekday: "short", day: "numeric", month: "numeric" }).format(date);
+  return `${day} · ${formatTime(date, locale)}`;
+}

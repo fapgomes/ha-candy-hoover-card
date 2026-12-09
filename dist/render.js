@@ -1,5 +1,5 @@
 // The markup of the card, in its list and compact layouts.
-import { formatDuration, formatHours, formatTime } from "./format.js?v=0.1.0";
+import { formatDayTime, formatDuration, formatHours, formatTime } from "./format.js?v=0.1.0";
 import { t } from "./i18n.js?v=0.1.0";
 
 const MINUTE = 60_000;
@@ -7,7 +7,16 @@ const MINUTE = 60_000;
 export const STYLES = `
   :host { display: block; }
   ha-card { padding: 16px; }
+  .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .title { font-size: 1.25em; font-weight: 500; }
+  .link { background: none; border: none; color: var(--primary-color); font: inherit; cursor: pointer; padding: 2px 0; }
+  .wash { padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
+  .wash:last-child { border-bottom: none; }
+  .wash .when { display: flex; justify-content: space-between; gap: 8px; }
+  .wash .result { color: var(--secondary-text-color); }
+  .wash .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+  .wash button { border-radius: 16px; padding: 4px 12px; font: inherit; cursor: pointer;
+    border: 1px solid var(--primary-color); background: none; color: var(--primary-color); }
   .state { color: var(--secondary-text-color); margin-top: 2px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
@@ -296,10 +305,47 @@ function notices(input) {
   return parts.join("");
 }
 
+const RESULTS = { finished: "wash_finished", stopped: "wash_stopped", running: "wash_running" };
+
+function historyTitle(days, language) {
+  if (days === null || days === undefined) return t(language, "history_title_none");
+  return days === 1 ? t(language, "history_title_one") : t(language, "history_title", { days });
+}
+
+/** The last washes, in place of the rest of the card while the history is open. */
+function historyPanel(input) {
+  const { history, language, locale } = input;
+  if (history.status === "loading") return `<div class="sub">${escapeHtml(t(language, "history_loading"))}</div>`;
+  if (history.status === "error") {
+    return `<div class="notice error">${escapeHtml(t(language, "history_error", { message: history.message }))}</div>`;
+  }
+  const parts = [`<div class="section">${escapeHtml(historyTitle(history.days, language))}</div>`];
+  if (history.washes.length === 0) {
+    parts.push(`<div class="sub">${escapeHtml(t(language, "history_empty"))}</div>`);
+    return parts.join("");
+  }
+  history.washes.forEach((wash, index) => {
+    const facts = [wash.programName, wash.temperature !== null && temperatureText(wash.temperature, "°C", language),
+      wash.spinSpeed !== null && spinText(wash.spinSpeed, language), formatDuration(wash.minutes)]
+      .filter((fact) => fact !== null && fact !== false)
+      .join(" · ");
+    const repeat = `<button data-action="repeat" data-index="${index}"${disabled(!history.repeatable[index])}>${escapeHtml(t(language, "repeat"))}</button>`;
+    parts.push(
+      `<div class="wash"><div class="when"><span>${escapeHtml(formatDayTime(wash.start, locale))}</span>` +
+        `<span class="result">${escapeHtml(t(language, RESULTS[wash.result]))}</span></div>` +
+        `<div class="line"><span>${escapeHtml(facts)}</span>${repeat}</div></div>`,
+    );
+  });
+  if (history.repeatable.some(Boolean)) parts.push(`<div class="sub">${escapeHtml(t(language, "repeat_hint"))}</div>`);
+  return parts.join("");
+}
+
 /** The inside of the card's ha-card for one moment of the machine. */
 export function renderCard(input) {
-  const { view, language, title } = input;
-  const heading = `<div class="title">${escapeHtml(title)}</div>`;
+  const { view, language, title, history } = input;
+  const toggle = `<button class="link" data-action="history">${escapeHtml(t(language, history ? "back" : "history"))}</button>`;
+  const heading = `<div class="header"><div class="title">${escapeHtml(title)}</div>${toggle}</div>`;
+  if (history) return `${heading}${historyPanel(input)}`;
   if (view.kind === "off") {
     return `${heading}<div class="notice info">${escapeHtml(t(language, "off"))}</div>`;
   }
