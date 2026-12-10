@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-10
+
+### Added
+
+- With the **Cycles** sensor of the integration (version 0.9.0 and newer),
+  **Statistics** start with the washes the integration counted, since the day
+  the sensor was added: how many reached their end and the most used
+  programs. Without the sensor the statistics are as before.
+
+### Changed
+
+- **Finished** and **Keep Fresh** say the day when it was not today:
+  yesterday, or the date.
+- Times and days follow the time zone of your user profile, the browser's or
+  the server's, and its 12/24-hour choice when set to follow the system.
+- Hours and kilograms follow the number format of your user profile.
+- Temperatures are shown in the unit Home Assistant shows them in, such as
+  °F. Statistics and **Repeat** stay right in any unit.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
