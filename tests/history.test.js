@@ -143,3 +143,15 @@ test("every wash of the period can be asked for, not only the last five", () => 
   assert.equal(washesFromHistory(recorded, roles, at(9, 18, 0)).length, 5);
   assert.equal(washesFromHistory(recorded, roles, at(9, 18, 0), Infinity).length, 7);
 });
+
+test("temperatures recorded in Fahrenheit are read back in Celsius", () => {
+  const fahrenheit = { ...response, [IDS.runTemperature]: [point("86", at(7, 8, 0)), point("104", at(7, 9, 1))] };
+  const washes = washesFromHistory(fahrenheit, roles, at(9, 18, 0), Infinity, "°F");
+  assert.equal(washes.at(-1).temperature, 40);
+});
+
+test("a wash is repeated in the unit of the temperature setting", () => {
+  const wash = { programName: "Delicados", temperature: 40, spinSpeed: 400 };
+  const inFahrenheit = { ...settings, temperature: { ...settings.temperature, unit: "°F" } };
+  assert.equal(repeatTarget(wash, inFahrenheit).temperature, 104);
+});

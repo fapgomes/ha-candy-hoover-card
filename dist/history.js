@@ -2,6 +2,7 @@
 //
 // The integration keeps no list of washes, but Home Assistant records the
 // state of every sensor for as many days as its recorder is set to keep.
+import { fromCelsius, toCelsius } from "./units.js?v=0.3.0";
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -50,8 +51,11 @@ function toNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-/** The washes in the recorded states, most recent first: the last few, or as many as asked. */
-export function washesFromHistory(response, roles, now, limit = HISTORY_WASHES) {
+/**
+ * The washes in the recorded states, most recent first: the last few, or as many as asked.
+ * Temperatures are read back in Celsius from the unit they were recorded in.
+ */
+export function washesFromHistory(response, roles, now, limit = HISTORY_WASHES, unit = "°C") {
   const program = timeline(response, roles.programName);
   const temperature = timeline(response, roles.runTemperature);
   const spin = timeline(response, roles.runSpin);
@@ -70,7 +74,7 @@ export function washesFromHistory(response, roles, now, limit = HISTORY_WASHES) 
       // A recipe of the app leaves the program before it in the machine's report.
       programName: appRecipe ? null : valueAt(program, settled),
       appRecipe,
-      temperature: toNumber(valueAt(temperature, settled)),
+      temperature: toCelsius(toNumber(valueAt(temperature, settled)), unit),
       spinSpeed: toNumber(valueAt(spin, settled)),
     });
     current = null;
@@ -98,5 +102,5 @@ export function historyDays(response, roles, now) {
 /** What to choose on the start screen to wash again as then, or null when that program is no longer saved. */
 export function repeatTarget(wash, settings) {
   if (wash.appRecipe || !wash.programName || !settings.program?.options.includes(wash.programName)) return null;
-  return { program: wash.programName, temperature: wash.temperature, spinSpeed: wash.spinSpeed };
+  return { program: wash.programName, temperature: fromCelsius(wash.temperature, settings.temperature?.unit), spinSpeed: wash.spinSpeed };
 }

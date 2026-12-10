@@ -1,4 +1,5 @@
 // What the card shows, worked out from the entities of the machine.
+import { toCelsius } from "./units.js?v=0.3.0";
 
 const MINUTE = 60_000;
 const NOT_A_VALUE = new Set(["unavailable", "unknown"]);
@@ -65,6 +66,11 @@ function addMinutes(date, minutes) {
   return new Date(date.getTime() + minutes * MINUTE);
 }
 
+/** The unit Home Assistant shows the temperature of the run in, which may not be the machine's Celsius. */
+export function temperatureUnit(hass, roles) {
+  return attributeOf(hass, roles.runTemperature, "unit_of_measurement") || "°C";
+}
+
 /** What the card shows of the machine's state (MachineView in the plan). */
 export function machineView(hass, roles, now) {
   const stateObj = stateOf(hass, roles.state);
@@ -89,7 +95,8 @@ export function machineView(hass, roles, now) {
     // While a recipe of the app is loaded the machine still reports the program before it.
     programName: valueOf(hass, roles.recipe) === null ? valueOf(hass, roles.programName) : null,
     appRecipe: valueOf(hass, roles.recipe) !== null,
-    runTemperature: working || kind === "delayed" ? numberOf(hass, roles.runTemperature) : null,
+    runTemperature: working || kind === "delayed" ? toCelsius(numberOf(hass, roles.runTemperature), temperatureUnit(hass, roles)) : null,
+    temperatureUnit: temperatureUnit(hass, roles),
     runSpin: working || kind === "delayed" ? numberOf(hass, roles.runSpin) : null,
     remainingMinutes: remaining,
     progress,

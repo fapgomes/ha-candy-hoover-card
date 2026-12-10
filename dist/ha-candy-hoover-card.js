@@ -4,9 +4,10 @@ import { callService, repeatWash, startProgram, stepValue } from "./actions.js?v
 import { HISTORY_WASHES, historyDays, historyRequest, repeatTarget, washesFromHistory } from "./history.js?v=0.3.0";
 import { washStatistics } from "./stats.js?v=0.3.0";
 import { findRoles, findWashingMachines, resolveDevice } from "./entities.js?v=0.3.0";
+import { localeOf } from "./format.js?v=0.3.0";
 import { t } from "./i18n.js?v=0.3.0";
 import { STYLES, escapeHtml, renderCard } from "./render.js?v=0.3.0";
-import { machineView, startSettings } from "./view.js?v=0.3.0";
+import { machineView, startSettings, temperatureUnit } from "./view.js?v=0.3.0";
 
 export const CARD_VERSION = "0.3.0";
 
@@ -117,7 +118,7 @@ class CandyHooverCard extends HTMLElement {
         settings: this._settings,
         layout: this._config.layout,
         language,
-        locale: hass.locale,
+        locale: localeOf(hass),
         title: this._config.title ?? machine?.name ?? t(language, "device"),
         expanded: this._expanded,
         message: this._message,
@@ -143,6 +144,7 @@ class CandyHooverCard extends HTMLElement {
     return {
       ...this._panel,
       washes,
+      temperatureUnit: this._view?.temperatureUnit ?? "°C",
       repeatable: washes.map((wash) => idle && repeatTarget(wash, this._settings) !== null),
     };
   }
@@ -173,7 +175,7 @@ class CandyHooverCard extends HTMLElement {
         this._panel = {
           kind,
           status: "ready",
-          washes: washesFromHistory(response ?? {}, roles, now, Infinity),
+          washes: washesFromHistory(response ?? {}, roles, now, Infinity, temperatureUnit(this._hass, roles)),
           days: historyDays(response ?? {}, roles, now),
         };
         this._render();

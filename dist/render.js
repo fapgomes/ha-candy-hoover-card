@@ -1,6 +1,7 @@
 // The markup of the card, in its list and compact layouts.
-import { formatDayTime, formatDuration, formatHours, formatTime } from "./format.js?v=0.3.0";
+import { daysBefore, formatDay, formatDayTime, formatDuration, formatHours, formatNumber, formatTime } from "./format.js?v=0.3.0";
 import { t } from "./i18n.js?v=0.3.0";
+import { fromCelsius, toCelsius } from "./units.js?v=0.3.0";
 
 const MINUTE = 60_000;
 
@@ -75,8 +76,14 @@ export function escapeHtml(text) {
 
 const disabled = (off) => (off ? " disabled" : "");
 
+/** A temperature in the unit it is given in; 0 °C, the machine's cold wash, is written as such. */
 function temperatureText(value, unit, language) {
-  return value === 0 ? t(language, "cold") : `${value} ${unit || "°C"}`;
+  return toCelsius(value, unit) === 0 ? t(language, "cold") : `${value} ${unit || "°C"}`;
+}
+
+/** A temperature the card keeps in Celsius, in the unit Home Assistant shows. */
+function celsiusText(celsius, unit, language) {
+  return temperatureText(Math.round(fromCelsius(celsius, unit)), unit, language);
 }
 
 function spinText(value, language) {
@@ -84,18 +91,18 @@ function spinText(value, language) {
 }
 
 /** The text of one start setting, as the card shows its value. */
-function settingText(name, settings, language) {
+function settingText(name, settings, language, locale) {
   const setting = settings[name];
   if (name === "temperature") return temperatureText(setting.value, setting.unit, language);
   if (name === "spinSpeed") return spinText(setting.value, language);
-  if (name === "startDelay") return setting.value === 0 ? t(language, "no_delay") : formatHours(setting.value, language);
+  if (name === "startDelay") return setting.value === 0 ? t(language, "no_delay") : formatHours(setting.value, locale);
   return setting.options.find((option) => option.value === setting.value)?.label ?? setting.value;
 }
 
 const LABELS = { temperature: "temperature", spinSpeed: "spin_speed", startDelay: "start_delay", soilLevel: "soil_level" };
 
-function stepper(name, settings, language, off) {
-  const value = escapeHtml(settingText(name, settings, language));
+function stepper(name, settings, language, locale, off) {
+  const value = escapeHtml(settingText(name, settings, language, locale));
   const step = (dir, sign) =>
     `<button data-action="step" data-setting="${name}" data-dir="${dir}" aria-label="${sign}"${disabled(off)}>${sign}</button>`;
   return `<span class="stepper">${step(-1, "−")}<span class="value">${value}</span>${step(1, "+")}</span>`;
@@ -132,8 +139,8 @@ function switchRow(label, setting, off) {
   return row(label, control);
 }
 
-function kilograms(value, language) {
-  return t(language, "up_to_kg", { kg: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(value) });
+function kilograms(value, language, locale) {
+  return t(language, "up_to_kg", { kg: formatNumber(value, locale) });
 }
 
 /** "ends at 11:42" for the chosen program started now, with its delay; null when its duration is not known. */
@@ -160,9 +167,9 @@ function dosingRows(settings, language, off) {
     .join("");
 }
 
-function programFacts(settings, language) {
+function programFacts(settings, language, locale) {
   const parts = [];
-  if (settings.loadCapacity !== null) parts.push(`<div class="sub">${escapeHtml(kilograms(settings.loadCapacity, language))}</div>`);
+  if (settings.loadCapacity !== null) parts.push(`<div class="sub">${escapeHtml(kilograms(settings.loadCapacity, language, locale))}</div>`);
   if (settings.description) parts.push(`<div class="description">${escapeHtml(settings.description)}</div>`);
   return parts.join("");
 }
@@ -176,20 +183,20 @@ function startButton(view, language, starting) {
 }
 
 function idleList(input) {
-  const { view, settings, language } = input;
+  const { view, settings, language, locale } = input;
   const off = view.remoteOff;
   const parts = [];
   if (settings.program) {
     parts.push(row(t(language, "program"), selectControl(settings.program.entityId, settings.program.value, settings.program.options, off)));
-    parts.push(programFacts(settings, language));
+    parts.push(programFacts(settings, language, locale));
   }
   for (const name of ["temperature", "spinSpeed"]) {
-    if (settings[name]) parts.push(row(t(language, LABELS[name]), stepper(name, settings, language, off)));
+    if (settings[name]) parts.push(row(t(language, LABELS[name]), stepper(name, settings, language, locale, off)));
   }
   if (settings.soilLevel) {
     parts.push(row(t(language, "soil_level"), selectControl(settings.soilLevel.entityId, settings.soilLevel.value, settings.soilLevel.options, off)));
   }
-  if (settings.startDelay) parts.push(row(t(language, "start_delay"), stepper("startDelay", settings, language, off)));
+  if (settings.startDelay) parts.push(row(t(language, "start_delay"), stepper("startDelay", settings, language, locale, off)));
   const dosing = dosingRows(settings, language, off);
   const duration = durationText(input);
   if (dosing || duration) {
@@ -201,7 +208,7 @@ function idleList(input) {
 }
 
 function idleCompact(input) {
-  const { view, settings, language, expanded } = input;
+  const { view, settings, language, locale, expanded } = input;
   const off = view.remoteOff;
   const parts = [];
   if (settings.program) {
@@ -211,7 +218,7 @@ function idleCompact(input) {
   const summary = names
     .map((name) => {
       const selected = name === expanded ? " selected" : "";
-      return `<button data-action="expand" data-setting="${name}" class="chip${selected}" aria-label="${escapeHtml(t(language, LABELS[name]))}">${escapeHtml(settingText(name, settings, language))}</button>`;
+      return `<button data-action="expand" data-setting="${name}" class="chip${selected}" aria-label="${escapeHtml(t(language, LABELS[name]))}">${escapeHtml(settingText(name, settings, language, locale))}</button>`;
     })
     .join("");
   parts.push(`<div class="chips">${summary}</div>`);
@@ -219,7 +226,7 @@ function idleCompact(input) {
     const control =
       expanded === "soilLevel"
         ? `<span class="chips">${optionChips(settings.soilLevel.entityId, settings.soilLevel.value, settings.soilLevel.options, off)}</span>`
-        : stepper(expanded, settings, language, off);
+        : stepper(expanded, settings, language, locale, off);
     parts.push(row(t(language, LABELS[expanded]), control));
   }
   parts.push(dosingRows(settings, language, off));
@@ -227,7 +234,7 @@ function idleCompact(input) {
     parts.push(`<div class="big">${formatDuration(settings.durationMinutes)}</div>`);
     parts.push(`<div class="sub">${escapeHtml(endText(input))}</div>`);
   }
-  parts.push(programFacts(settings, language));
+  parts.push(programFacts(settings, language, locale));
   return parts.join("");
 }
 
@@ -246,7 +253,7 @@ function runFacts(view, language) {
   const facts = [];
   if (view.appRecipe) facts.push(t(language, "app_recipe"));
   else if (view.programName) facts.push(view.programName);
-  if (view.runTemperature !== null) facts.push(temperatureText(view.runTemperature, "°C", language));
+  if (view.runTemperature !== null) facts.push(celsiusText(view.runTemperature, view.temperatureUnit, language));
   if (view.runSpin !== null) facts.push(spinText(view.runSpin, language));
   if (facts.length === 0) return "";
   return `<div class="facts">${facts.map((fact) => `<span>${escapeHtml(fact)}</span>`).join("")}</div>`;
@@ -278,8 +285,15 @@ function delayed(input) {
 }
 
 function body(input) {
-  const { view, language, locale, layout } = input;
-  const time = (date) => formatTime(date, locale);
+  const { view, language, locale, layout, now } = input;
+  // "at 08:05" today, "yesterday at 22:10", or the day before that.
+  const when = (date, key) => {
+    const days = daysBefore(date, now, locale);
+    const time = formatTime(date, locale);
+    if (days <= 0) return t(language, key, { time });
+    if (days === 1) return t(language, `${key}_yesterday`, { time });
+    return t(language, `${key}_day`, { day: formatDay(date, locale), time });
+  };
   switch (view.kind) {
     case "idle":
       return layout === "compact" ? idleCompact(input) : idleList(input);
@@ -291,10 +305,10 @@ function body(input) {
     case "finished": {
       const keepFresh = view.actions[0];
       const note = keepFresh && !keepFresh.enabled ? `<div class="notice info">${escapeHtml(t(language, "keep_fresh_unavailable"))}</div>` : "";
-      return `<div class="big">${escapeHtml(t(language, "finished_at", { time: time(view.since) }))}</div><div class="notice ok">${escapeHtml(t(language, "laundry_ready"))}</div>${note}`;
+      return `<div class="big">${escapeHtml(when(view.since, "finished_at"))}</div><div class="notice ok">${escapeHtml(t(language, "laundry_ready"))}</div>${note}`;
     }
     case "keep_fresh":
-      return `<div class="sub">${escapeHtml(t(language, "keep_fresh_since", { time: time(view.since) }))}</div><div class="notice ok">${escapeHtml(t(language, "keeping_fresh"))}</div>`;
+      return `<div class="sub">${escapeHtml(when(view.since, "keep_fresh_since"))}</div><div class="notice ok">${escapeHtml(t(language, "keeping_fresh"))}</div>`;
     case "error":
       return `<div class="notice error">${escapeHtml(t(language, "error_code", { code: view.errorCode ?? "?" }))}</div>`;
     default:
@@ -331,7 +345,7 @@ function historyPanel(input) {
     return parts.join("");
   }
   history.washes.forEach((wash, index) => {
-    const facts = [wash.appRecipe ? t(language, "app_recipe") : wash.programName, wash.temperature !== null && temperatureText(wash.temperature, "°C", language),
+    const facts = [wash.appRecipe ? t(language, "app_recipe") : wash.programName, wash.temperature !== null && celsiusText(wash.temperature, history.temperatureUnit, language),
       wash.spinSpeed !== null && spinText(wash.spinSpeed, language), formatDuration(wash.minutes)]
       .filter((fact) => fact !== null && fact !== false)
       .join(" · ");

@@ -128,3 +128,12 @@ test("a recipe sent by the app is said so, not named after the program before it
   assert.equal(view({ set: running }).appRecipe, false);
   assert.equal(view({ set: running, omit: OLD_INTEGRATION }).appRecipe, false);
 });
+
+test("the temperature of the run is kept in Celsius, with the unit Home Assistant shows it in", () => {
+  const fahrenheit = view({ set: { ...running, runTemperature: { state: "104", attributes: { unit_of_measurement: "°F" } } } });
+  assert.equal(fahrenheit.runTemperature, 40);
+  assert.equal(fahrenheit.temperatureUnit, "°F");
+  const celsius = view({ set: running });
+  assert.equal(celsius.runTemperature, 30);
+  assert.equal(celsius.temperatureUnit, "°C");
+});

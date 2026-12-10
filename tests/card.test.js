@@ -112,6 +112,39 @@ test("the history opens from the card, and Repeat fills in the start screen", as
   assert.doesNotMatch(root.content.innerHTML, /Últimas lavagens/);
 });
 
+test("the card shows times in the server's time zone when the profile asks for it", () => {
+  // The machine finished at 10:00 UTC, which is 19:00 in Tokyo.
+  const hass = makeHass({ ...washingMachine({ set: { state: { state: "finished" } } }), language: "pt" });
+  hass.locale = { language: "pt", time_format: "24", time_zone: "server" };
+  hass.config = { time_zone: "Asia/Tokyo" };
+  const card = new Card();
+  card.setConfig({});
+  card.hass = hass;
+  assert.match(card.shadowRoot.content.innerHTML, /Terminou [^<]*às 19:00/);
+});
+
+test("a wash recorded in Fahrenheit is shown so, and repeated in the unit of the temperature setting", async () => {
+  const start = Date.now() / 1000 - 3 * 3600;
+  const recorded = {
+    "sensor.maquina_estado": [{ s: "running", lu: start }, { s: "finished", lu: start + 3360 }],
+    "sensor.maquina_nome_do_programa": [{ s: "Delicados", lu: start }],
+    "sensor.maquina_temperatura": [{ s: "104", lu: start }],
+  };
+  const fahrenheit = { runTemperature: { state: "unknown", attributes: { unit_of_measurement: "°F" } } };
+  const hass = makeHass({ ...washingMachine({ set: fahrenheit }), language: "pt", responses: [{ result: recorded }] });
+  const card = new Card();
+  card.setConfig({});
+  card.hass = hass;
+  const root = card.shadowRoot;
+  root.listeners.click(clicked({ action: "history" }));
+  await tick();
+  assert.match(root.content.innerHTML, /Delicados · 104 °F/);
+  root.listeners.click(clicked({ action: "repeat", index: "0" }));
+  await tick();
+  // The temperature setting of the fake machine is in Celsius.
+  assert.deepEqual(hass.calls[2].service_data, { value: 40 });
+});
+
 test("the card takes a whole section of the dashboard, and at least half of one", () => {
   assert.deepEqual(new Card().getGridOptions(), { columns: 12, min_columns: 6 });
 });

@@ -28,7 +28,7 @@ follows the wash to its end.
 | Running | Phase, time left, end time, progress, program, temperature and spin speed | Pause, Stop |
 | Paused | The same, with the countdown paused | Resume, Stop |
 | Delayed start | When it starts, how long until then, when it ends | Cancel start |
-| Finished | When it finished | Turn on Keep Fresh, once the integration can |
+| Finished | When it finished, with the day when it was not today | Turn on Keep Fresh, once the integration can |
 | Keep Fresh | Since when the laundry has been kept fresh | Stop |
 | Error | The error code | Stop |
 | Switched off | That the machine leaves the network when it is off | |
@@ -134,8 +134,10 @@ layout: list                       # list (default) or compact
 
 The card finds the entities of the machine by itself, whatever their names. It
 shows its own texts in English or Portuguese, following the language of your
-user profile. States, phases and program descriptions come translated by the
-integration.
+user profile. Times, days and numbers follow your profile too: its time
+format, its number format and its time zone, the browser's or the server's.
+Temperatures are shown in the unit Home Assistant shows them in, such as °F.
+States, phases and program descriptions come translated by the integration.
 
 ## A notification when the wash ends
 

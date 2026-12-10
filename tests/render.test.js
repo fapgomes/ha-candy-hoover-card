@@ -202,3 +202,33 @@ test("the statistics of one day, with nothing finished, and while loading or fai
   assert.match(html({}, { statistics: { status: "loading" } }), /A carregar…/);
   assert.match(html({}, { statistics: { status: "error", message: "no recorder" } }), /Não foi possível ler o histórico: no recorder/);
 });
+
+test("temperatures are written in the unit Home Assistant shows", () => {
+  const out = html({ set: { ...running, runTemperature: { state: "104", attributes: { unit_of_measurement: "°F" } } } });
+  assert.match(out, /104 °F/);
+  const settingsOut = html({ set: { temperature: { state: "32", attributes: { min: 32, max: 194, step: 9, unit_of_measurement: "°F" } } } });
+  assert.match(settingsOut, /Frio/);
+  const history = html({}, { history: { status: "ready", washes, days: 3, repeatable: [true, false], temperatureUnit: "°F" } });
+  assert.match(history, /68 °F/);
+  assert.match(history, /Frio/);
+});
+
+const finishedAt = (date) => ({ set: { state: { state: "finished", last_changed: date.toISOString() } } });
+const keepFreshAt = (date) => ({ set: { state: { state: "keep_fresh", last_changed: date.toISOString() } } });
+
+test("an end that was not today says which day it was", () => {
+  assert.match(html(finishedAt(new Date(2026, 11, 9, 8, 5))), /Terminou às 08:05/);
+  assert.match(html(finishedAt(new Date(2026, 11, 8, 22, 10))), /Terminou ontem às 22:10/);
+  assert.match(html(finishedAt(new Date(2026, 11, 7, 22, 10))), /Terminou a 07\/12 às 22:10/);
+  assert.match(html(keepFreshAt(new Date(2026, 11, 8, 22, 10))), /Keep Fresh desde ontem às 22:10/);
+  assert.match(html(keepFreshAt(new Date(2026, 11, 7, 22, 10))), /Keep Fresh desde 07\/12 às 22:10/);
+});
+
+test("the delay is written as the profile writes numbers", () => {
+  const dot = html({ set: { startDelay: { state: "2.5" } } }, { locale: { language: "pt", time_format: "24", number_format: "comma_decimal" } });
+  assert.match(dot, /2\.5 h/);
+  const comma = html({ set: { startDelay: { state: "2.5" } } }, { locale: { language: "pt", time_format: "24", number_format: "language" } });
+  assert.match(comma, /2,5 h/);
+  const kilograms = html({ set: { program: { attributes: { load_capacity: 2.5 } } } }, { locale: { language: "pt", time_format: "24", number_format: "comma_decimal" } });
+  assert.match(kilograms, /até 2\.5 kg/);
+});
