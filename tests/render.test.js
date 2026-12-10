@@ -232,3 +232,37 @@ test("the delay is written as the profile writes numbers", () => {
   const kilograms = html({ set: { program: { attributes: { load_capacity: 2.5 } } } }, { locale: { language: "pt", time_format: "24", number_format: "comma_decimal" } });
   assert.match(kilograms, /até 2\.5 kg/);
 });
+
+const cycles = {
+  total: 9,
+  since: new Date(2026, 11, 10, 9, 0),
+  programs: [
+    { name: "Delicados", appRecipe: false, program: 2, count: 4 },
+    { name: null, appRecipe: true, program: null, count: 2 },
+    { name: null, appRecipe: false, program: 9, count: 2 },
+  ],
+};
+
+test("the cycles the integration counted come first in the statistics, with their programs", () => {
+  const out = html({}, { statistics: { status: "ready", days: 9, stats, cycles } });
+  assert.match(
+    out,
+    new RegExp(
+      '<div class="section">Desde 10/12/2026</div><div class="row"><span class="label">Lavagens terminadas</span><span>9</span></div>' +
+        '<div class="row"><span class="label">Delicados</span><span>4</span></div>' +
+        '<div class="row"><span class="label">Programa enviado pela app</span><span>2</span></div>' +
+        '<div class="row"><span class="label">Programa 9</span><span>2</span></div>' +
+        '<div class="sub">Contadas pela integração: só os programas que chegaram ao fim\\.</div>' +
+        '<div class="section">Últimos 9 dias</div>',
+    ),
+  );
+});
+
+test("the cycles show while the recorded washes load, fail or are none", () => {
+  assert.match(html({}, { statistics: { status: "loading", cycles } }), /Desde 10\/12\/2026<\/div>.*A carregar…/);
+  assert.match(html({}, { statistics: { status: "error", message: "no recorder", cycles } }), /Desde 10\/12\/2026<\/div>.*Não foi possível ler o histórico/);
+  const none = { ...cycles, total: 0, since: null, programs: [] };
+  const out = html({}, { statistics: { status: "loading", cycles: none } });
+  assert.match(out, /<div class="section">Contadas pela integração<\/div><div class="row"><span class="label">Lavagens terminadas<\/span><span>0<\/span><\/div>/);
+  assert.doesNotMatch(html({}, { statistics: { status: "loading", cycles: null } }), /Contadas pela integração/);
+});

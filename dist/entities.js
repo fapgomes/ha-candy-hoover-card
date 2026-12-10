@@ -34,6 +34,8 @@ const ROLES = {
   softenerEmpty: ["binary_sensor", "softener_tank_empty"],
   detergentDosing: ["switch", "detergent_auto_dosing"],
   softenerDosing: ["switch", "softener_auto_dosing"],
+  /** Programs the integration saw finish, in all and by program (version 0.9.0 and newer). */
+  cycles: ["sensor", "cycles"],
 };
 
 function entriesOf(hass) {

@@ -28,6 +28,7 @@ export const ROLE_SPECS = {
   softenerEmpty: ["binary_sensor", "softener_tank_empty", "binary_sensor.maquina_amaciador_vazio"],
   detergentDosing: ["switch", "detergent_auto_dosing", "switch.maquina_auto_dosagem_detergente"],
   softenerDosing: ["switch", "softener_auto_dosing", "switch.maquina_auto_dosagem_amaciador"],
+  cycles: ["sensor", "cycles", "sensor.maquina_ciclos"],
 };
 
 /** entity_id of each role, as the tests expect findRoles to return them. */
@@ -37,7 +38,7 @@ export const IDS = Object.fromEntries(
 
 const PROGRAMS = ["Total Care", "Rápido 30 min", "Delicados"];
 
-/** States of a machine that is idle with Rápido 30 min chosen, as integration 0.7.0 reports it. */
+/** States of a machine that is idle with Rápido 30 min chosen, as integration 0.9.0 reports it. */
 function defaultStates() {
   return {
     state: { state: "idle" },
@@ -75,6 +76,13 @@ function defaultStates() {
     softenerEmpty: { state: "off" },
     detergentDosing: { state: "on" },
     softenerDosing: { state: "on" },
+    cycles: {
+      state: "3",
+      attributes: {
+        since: "2026-12-10T09:00:00+00:00",
+        programs: [{ program: 2, program_code: null, recipe: null, name: "Delicados", cycles: 3 }],
+      },
+    },
   };
 }
 
@@ -109,7 +117,7 @@ export function washingMachine({ deviceId = "machine1", name = "Máquina", set =
 export const NO_TANKS = ["keepFresh", "detergentEmpty", "softenerEmpty", "detergentDosing", "softenerDosing"];
 
 /** Roles integration 0.6.1 does not have. */
-export const OLD_INTEGRATION = ["keepFresh", "programName", "recipe"];
+export const OLD_INTEGRATION = ["keepFresh", "programName", "recipe", "cycles"];
 
 /**
  * The hass object.

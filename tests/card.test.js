@@ -189,6 +189,7 @@ test("the statistics open from the card and count every recorded wash", async ()
   root.listeners.click(clicked({ action: "statistics" }));
   await tick();
   assert.equal(hass.calls[0].type, "history/history_during_period");
+  assert.match(root.content.innerHTML, /Desde 10\/12\/2026<\/div><div class="row"><span class="label">Lavagens terminadas<\/span><span>3</);
   assert.match(root.content.innerHTML, /Lavagens terminadas<\/span><span>7</);
   assert.match(root.content.innerHTML, /Delicados<\/span><span>7</);
   root.listeners.click(clicked({ action: "statistics" }));

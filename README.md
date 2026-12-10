@@ -63,9 +63,14 @@ and in the history, and does not offer to repeat them.
 washes: how many finished and how many were stopped, the average time of a
 finished wash, the time spent washing, the most used programs and how many
 washes ran cold, up to 30 °C, at 40–50 °C and at 60–90 °C. It covers the days
-the recorder keeps, which its title says. The totals of the manufacturer's app,
-its maintenance counters and its load and consumption figures are not kept by
-the machine on your network, so they are not there.
+the recorder keeps, which its title says.
+
+With the **Cycles** sensor of the integration (version 0.9.0 and newer), the
+statistics start with the washes the integration counted, from the day the
+sensor was added and for as long as it is kept, beyond the days of the
+recorder: how many reached their end and the most used programs. The counts of
+the manufacturer's app, its maintenance counters and its load and consumption
+figures are not available on your network, so they are not there.
 
 **Start** waits, showing **Starting…**, until the integration says whether the
 machine took the program, which can take some seconds. It cannot be pressed

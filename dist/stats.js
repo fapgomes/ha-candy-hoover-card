@@ -47,3 +47,24 @@ export function washStatistics(washes) {
     temperatures,
   };
 }
+
+/**
+ * The cycles the integration counted itself, from its Cycles sensor: the total,
+ * since when, and the programs most used first. Null without the sensor.
+ */
+export function cycleCounts(stateObj) {
+  const total = Number(stateObj?.state);
+  if (!stateObj || stateObj.state === "" || !Number.isInteger(total)) return null;
+  const { since, programs } = stateObj.attributes ?? {};
+  const start = typeof since === "string" ? new Date(since) : null;
+  const list = (Array.isArray(programs) ? programs : [])
+    .map((entry) => ({
+      name: entry.name ?? null,
+      appRecipe: Boolean(entry.recipe),
+      program: entry.program ?? null,
+      count: Number(entry.cycles) || 0,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, PROGRAMS);
+  return { total, since: start && !Number.isNaN(start.getTime()) ? start : null, programs: list };
+}

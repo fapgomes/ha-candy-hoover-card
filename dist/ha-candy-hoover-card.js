@@ -2,7 +2,7 @@
 // Starts a program like the manufacturer's app and follows the wash to its end.
 import { callService, repeatWash, startProgram, stepValue } from "./actions.js?v=0.3.0";
 import { HISTORY_WASHES, historyDays, historyRequest, repeatTarget, washesFromHistory } from "./history.js?v=0.3.0";
-import { washStatistics } from "./stats.js?v=0.3.0";
+import { cycleCounts, washStatistics } from "./stats.js?v=0.3.0";
 import { findRoles, findWashingMachines, resolveDevice } from "./entities.js?v=0.3.0";
 import { localeOf } from "./format.js?v=0.3.0";
 import { t } from "./i18n.js?v=0.3.0";
@@ -153,7 +153,8 @@ class CandyHooverCard extends HTMLElement {
   _statisticsView() {
     if (this._panel?.kind !== "statistics") return null;
     const { status, days, message, washes } = this._panel;
-    return { status, days, message, stats: washes ? washStatistics(washes) : null };
+    const cycles = cycleCounts(this._roles?.cycles ? this._hass.states[this._roles.cycles] : undefined);
+    return { status, days, message, stats: washes ? washStatistics(washes) : null, cycles };
   }
 
   /** Opens a panel and reads the recorded washes for it, or closes it when it is open. */

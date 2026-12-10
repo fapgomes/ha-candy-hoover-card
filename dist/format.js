@@ -49,6 +49,11 @@ export function formatDay(date, locale) {
   return dateFormat(locale, { day: "numeric", month: "numeric" }).format(date);
 }
 
+/** A whole date: "10/12/2026". */
+export function formatDate(date, locale) {
+  return dateFormat(locale, { day: "numeric", month: "numeric", year: "numeric" }).format(date);
+}
+
 /** A short day and a time: "qua., 9/12 · 11:42". */
 export function formatDayTime(date, locale) {
   const day = dateFormat(locale, { weekday: "short", day: "numeric", month: "numeric" }).format(date);

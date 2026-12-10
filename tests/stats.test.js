@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { washStatistics } from "../dist/stats.js";
+import { cycleCounts, washStatistics } from "../dist/stats.js";
 
 const wash = (result, minutes, programName, temperature, appRecipe = false) => ({ result, minutes, programName, temperature, appRecipe, spinSpeed: null });
 
@@ -48,4 +48,42 @@ test("with no finished wash there is no average", () => {
   assert.equal(stats.averageMinutes, null);
   assert.equal(stats.totalMinutes, 3);
   assert.deepEqual(stats.programs, []);
+});
+
+const counter = (state, programs, since = "2026-12-10T09:00:00+00:00") => ({ state, attributes: { since, programs } });
+const counted = (cycles, name, extra = {}) => ({ program: 5, program_code: null, recipe: null, name, cycles, ...extra });
+
+test("the cycles the integration counted are read with their programs, most used first", () => {
+  const counts = cycleCounts(counter("9", [
+    counted(1, "Jeans", { program: 7 }),
+    counted(4, "Delicados", { program: 2 }),
+    counted(2, null, { program: null, recipe: "D_4" }),
+    counted(2, null, { program: 9 }),
+  ]));
+  assert.deepEqual(counts, {
+    total: 9,
+    since: new Date("2026-12-10T09:00:00+00:00"),
+    programs: [
+      { name: "Delicados", appRecipe: false, program: 2, count: 4 },
+      { name: null, appRecipe: true, program: null, count: 2 },
+      { name: null, appRecipe: false, program: 9, count: 2 },
+      { name: "Jeans", appRecipe: false, program: 7, count: 1 },
+    ],
+  });
+});
+
+test("the cycles list at most five programs", () => {
+  const programs = [1, 2, 3, 4, 5, 6].map((n) => counted(n, `P${n}`, { program: n }));
+  assert.deepEqual(cycleCounts(counter("21", programs)).programs.map((p) => p.name), ["P6", "P5", "P4", "P3", "P2"]);
+});
+
+test("without the sensor, or with a state that is not a count, there are no cycles", () => {
+  assert.equal(cycleCounts(undefined), null);
+  assert.equal(cycleCounts(counter("unknown", [])), null);
+  assert.equal(cycleCounts(counter("unavailable", [])), null);
+});
+
+test("a count with no programs or no start date still gives its total", () => {
+  assert.deepEqual(cycleCounts({ state: "0", attributes: {} }), { total: 0, since: null, programs: [] });
+  assert.deepEqual(cycleCounts(counter("0", [], "not a date")), { total: 0, since: null, programs: [] });
 });

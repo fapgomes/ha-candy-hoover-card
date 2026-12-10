@@ -1,5 +1,5 @@
 // The markup of the card, in its list and compact layouts.
-import { daysBefore, formatDay, formatDayTime, formatDuration, formatHours, formatNumber, formatTime } from "./format.js?v=0.3.0";
+import { daysBefore, formatDate, formatDay, formatDayTime, formatDuration, formatHours, formatNumber, formatTime } from "./format.js?v=0.3.0";
 import { t } from "./i18n.js?v=0.3.0";
 import { fromCelsius, toCelsius } from "./units.js?v=0.3.0";
 
@@ -368,8 +368,33 @@ function statisticsTitle(days, language) {
 }
 
 /** Figures of the recorded washes, in place of the rest of the card while open. */
+const statRow = (label, value) =>
+  `<div class="row"><span class="label">${escapeHtml(label)}</span><span>${escapeHtml(String(value))}</span></div>`;
+
+/** The name of a counted program: its name, the app's recipe, or its number on the machine. */
+function programLabel(program, language) {
+  if (program.appRecipe) return t(language, "app_recipe");
+  if (program.name) return program.name;
+  return program.program === null ? "—" : t(language, "stats_program_number", { number: program.program });
+}
+
+/** The cycles the integration counted, kept from the day its sensor was added. */
+function cyclesPart(cycles, language, locale) {
+  if (!cycles) return "";
+  const title = cycles.since ? t(language, "stats_since", { day: formatDate(cycles.since, locale) }) : t(language, "stats_counted");
+  const parts = [`<div class="section">${escapeHtml(title)}</div>`, statRow(t(language, "stats_finished"), cycles.total)];
+  for (const program of cycles.programs) parts.push(statRow(programLabel(program, language), program.count));
+  parts.push(`<div class="sub">${escapeHtml(t(language, "stats_cycles_source"))}</div>`);
+  return parts.join("");
+}
+
 function statisticsPanel(input) {
-  const { statistics, language } = input;
+  const { statistics, language, locale } = input;
+  return cyclesPart(statistics.cycles, language, locale) + recordedPart(statistics, language);
+}
+
+/** The figures of the washes Home Assistant recorded. */
+function recordedPart(statistics, language) {
   if (statistics.status === "loading") return `<div class="sub">${escapeHtml(t(language, "history_loading"))}</div>`;
   if (statistics.status === "error") {
     return `<div class="notice error">${escapeHtml(t(language, "history_error", { message: statistics.message }))}</div>`;
@@ -380,24 +405,22 @@ function statisticsPanel(input) {
     parts.push(`<div class="sub">${escapeHtml(t(language, "history_empty"))}</div>`);
     return parts.join("");
   }
-  const row = (label, value) =>
-    `<div class="row"><span class="label">${escapeHtml(label)}</span><span>${escapeHtml(String(value))}</span></div>`;
   const section = (key) => `<div class="section">${escapeHtml(t(language, key))}</div>`;
   parts.push(
-    row(t(language, "stats_finished"), stats.finished),
-    row(t(language, "stats_stopped"), stats.stopped),
-    row(t(language, "stats_average"), stats.averageMinutes === null ? "—" : formatDuration(stats.averageMinutes)),
-    row(t(language, "stats_total"), formatDuration(stats.totalMinutes)),
+    statRow(t(language, "stats_finished"), stats.finished),
+    statRow(t(language, "stats_stopped"), stats.stopped),
+    statRow(t(language, "stats_average"), stats.averageMinutes === null ? "—" : formatDuration(stats.averageMinutes)),
+    statRow(t(language, "stats_total"), formatDuration(stats.totalMinutes)),
   );
   if (stats.programs.length > 0) {
     parts.push(section("stats_programs"));
     for (const program of stats.programs) {
-      parts.push(row(program.appRecipe ? t(language, "app_recipe") : program.name, program.count));
+      parts.push(statRow(program.appRecipe ? t(language, "app_recipe") : program.name, program.count));
     }
   }
   if (stats.finished > 0) {
     parts.push(section("stats_temperatures"));
-    for (const [key, label] of BANDS) parts.push(row(t(language, label), stats.temperatures[key]));
+    for (const [key, label] of BANDS) parts.push(statRow(t(language, label), stats.temperatures[key]));
   }
   parts.push(`<div class="sub">${escapeHtml(t(language, "stats_source"))}</div>`);
   return parts.join("");
