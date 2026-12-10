@@ -84,12 +84,14 @@ function clicked(dataset) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("the history opens from the card, and Repeat fills in the start screen", async () => {
-  const seconds = (hours, minutes) => new Date(2026, 11, 9, hours, minutes).getTime() / 1000;
+  // The card counts the days from its own clock, so the wash is put a few hours before now.
+  const start = Date.now() / 1000 - 3 * 3600;
+  const seconds = (minutes) => start + minutes * 60;
   const recorded = {
-    "sensor.maquina_estado": [{ s: "running", lu: seconds(9, 0) }, { s: "finished", lu: seconds(9, 56) }, { s: "idle", lu: seconds(10, 30) }],
-    "sensor.maquina_nome_do_programa": [{ s: "Delicados", lu: seconds(9, 0) }],
-    "sensor.maquina_temperatura": [{ s: "30", lu: seconds(9, 0) }],
-    "sensor.maquina_centrifugacao": [{ s: "400", lu: seconds(9, 0) }],
+    "sensor.maquina_estado": [{ s: "running", lu: seconds(0) }, { s: "finished", lu: seconds(56) }, { s: "idle", lu: seconds(90) }],
+    "sensor.maquina_nome_do_programa": [{ s: "Delicados", lu: seconds(0) }],
+    "sensor.maquina_temperatura": [{ s: "30", lu: seconds(0) }],
+    "sensor.maquina_centrifugacao": [{ s: "400", lu: seconds(0) }],
   };
   const hass = makeHass({ ...washingMachine(), language: "pt", responses: [{ result: recorded }] });
   const card = new Card();
